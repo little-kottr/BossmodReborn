@@ -85,6 +85,10 @@ public sealed class EmbeddedEngine : IDisposable
         tweaks.AutoDismount = false;
         tweaks.PreventForbiddenTargets = false;
         tweaks.ActivateAnticheat = false;
+        tweaks.GazeStopActions = false;
+        var facing = Service.Config.Get<SmartRotationConfig>(); // turning the character away from a gaze is the game plugin's job, not a host's
+        facing.Enabled = false;
+        facing.AvoidGazes = false;
         _roles = Service.Config.Get<PartyRolesConfig>();
         _ = ActionDefinitions.Instance;
 

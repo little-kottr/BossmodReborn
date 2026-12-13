@@ -113,15 +113,20 @@ public sealed class AIHintsBuilder : IDisposable
             {
                 var now = _ws.CurrentTime;
                 var soon = now.AddSeconds(0.75d);
+                var gazeSoon = now.AddSeconds(Math.Max(0.75f, SmartRotationTweak.GazeLead)); // with the turn-away, not after it
                 var hasForbiddenDirection = hints.ForbiddenDirections.Count > 0;
                 var forbiddenDirActivation = hasForbiddenDirection ? hints.ForbiddenDirections.Ref(0).activation : DateTime.MaxValue;
                 var isPyretic = hints.ImminentSpecialMode.mode == AIHints.SpecialMode.Pyretic;
                 var finish = hints.ImminentSpecialMode.finish;
                 var pyreticActivation = isPyretic ? hints.ImminentSpecialMode.activation : DateTime.MaxValue;
 
-                if (hasForbiddenDirection && forbiddenDirActivation < soon || isPyretic && pyreticActivation < soon)
+                if (hasForbiddenDirection && forbiddenDirActivation < gazeSoon || isPyretic && pyreticActivation < soon)
                 {
                     var duration = finish != default ? (float)(finish - now).TotalSeconds : _config.PyreticThreshold;
+                    if (hasForbiddenDirection && forbiddenDirActivation < gazeSoon && forbiddenDirActivation > now)
+                    {
+                        duration = Math.Max(duration, (float)(forbiddenDirActivation - now).TotalSeconds + 0.5f); // until half a second after the gaze
+                    }
                     var desiredExpiry = now.AddSeconds(duration);
                     if (now >= _rsrNoCastingUntil || desiredExpiry > _rsrNoCastingExpiry.AddSeconds(0.25d))
                     {
@@ -288,6 +293,10 @@ public sealed class AIHintsBuilder : IDisposable
             if (gaze.Shape.Check(player.Position, target, rot))
             {
                 hints.ForbiddenDirections.Add((Angle.FromDirection(target - player.Position), 45f.Degrees(), finishAt));
+                if (finishAt < hints.NextGaze)
+                {
+                    hints.NextGaze = finishAt;
+                }
             }
         }
 

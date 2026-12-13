@@ -184,6 +184,48 @@ public sealed unsafe class ActionManagerEx : IDisposable
                 AutoQueue = default; // or if selected target is forbidden
             }
         }
+
+        if (GazeBlocksActions())
+        {
+            AutoQueue = default; // nothing is used around a gaze, whatever its priority
+        }
+    }
+
+    // A gaze is about to go off. From the moment the character turns away (the lead under Smart character orientation) until half a
+    // second after the gaze, nothing is used: every action makes the server face the character to its target again, and the turn back
+    // can lose that race. Losing a weapon skill costs less than being petrified.
+    private DateTime _noActionsUntil;
+    private DateTime _noActionsSince;
+    private bool GazeBlocksActions()
+    {
+        if (!Config.GazeStopActions || !SmartRotationTweak.AvoidsGazes)
+        {
+            return false;
+        }
+        var now = _ws.CurrentTime;
+        var gaze = _hints.NextGaze;
+        if (gaze > now.AddSeconds(-0.1d) && gaze <= now.AddSeconds(SmartRotationTweak.GazeLead))
+        {
+            var until = gaze.AddSeconds(0.5d);
+            if (until > _noActionsUntil)
+            {
+                if (now >= _noActionsUntil)
+                {
+                    Service.Logger?.Information($"[Gaze] no actions for {(until - now).TotalSeconds:f2} s: gaze in {(gaze - now).TotalSeconds:f2} s");
+                }
+                _noActionsUntil = until;
+            }
+        }
+        if (now >= _noActionsUntil)
+        {
+            _noActionsSince = default;
+            return false;
+        }
+        if (_noActionsSince == default)
+        {
+            _noActionsSince = now;
+        }
+        return (now - _noActionsSince).TotalSeconds < 4d; // a gaze that never goes off must not lock the character out of its actions
     }
 
     public Vector3? GetWorldPosUnderCursor()
@@ -679,6 +721,11 @@ public sealed unsafe class ActionManagerEx : IDisposable
         if (canManualQueue && action.Type is ActionType.Spell or ActionType.Item && _manualQueue.Push(action, targetId, GetAdjustedCastTime(action) * 0.001f, !targetOverridden, getAreaTarget, findNearestTarget))
         {
             return false;
+        }
+
+        if (action.Type is ActionType.Spell or ActionType.Item && GazeBlocksActions())
+        {
+            return false; // nothing is used around a gaze: an action would turn the character to its target again
         }
 
         var areaTargeted = false;

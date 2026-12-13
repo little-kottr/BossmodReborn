@@ -74,6 +74,10 @@ public abstract class GenericGaze(BossModule module, uint aid = default) : CastC
 
                 var angle = inv ? 135f.Degrees() : 45f.Degrees();
                 hints.ForbiddenDirections.Add((direction, angle, eye.Activation));
+                if (eye.Activation < hints.NextGaze && eye.Activation > WorldState.CurrentTime.AddSeconds(-0.1d))
+                {
+                    hints.NextGaze = eye.Activation;
+                }
             }
         }
     }

@@ -207,6 +207,10 @@ public sealed class AIHints
     // AI will rotate to face allowed orientation at last possible moment, potentially losing uptime
     public readonly List<(Angle center, Angle halfWidth, DateTime activation)> ForbiddenDirections = [];
 
+    // when the next gaze that can hit the player goes off (DateTime.MaxValue: none). Only real gazes with a time still to come:
+    // the action manager uses nothing around it
+    public DateTime NextGaze = DateTime.MaxValue;
+
     // closest special movement/targeting/action mode, if any
     // activation = when the restriction starts (e.g. bomb detonation), finish = when the restriction ends (e.g. pyretic expires)
     public (SpecialMode mode, DateTime activation, DateTime finish) ImminentSpecialMode;
@@ -273,6 +277,7 @@ public sealed class AIHints
         Teleporters.Clear();
         RecommendedPositional = default;
         ForbiddenDirections.Clear();
+        NextGaze = DateTime.MaxValue;
         ImminentSpecialMode = default;
         MisdirectionThreshold = 15f.Degrees();
         PredictedDamage.Clear();

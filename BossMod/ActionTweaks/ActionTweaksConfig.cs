@@ -56,6 +56,9 @@ public sealed class ActionTweaksConfig : ConfigNode
     [PropertySlider(0, 10, Speed = 0.01f)]
     public float PyreticThreshold = 1.0f;
 
+    [PropertyDisplay("Use no actions around a gaze", tooltip: "From the moment the character turns away (the time set under Smart character orientation) until half a second after the gaze has gone off, nothing is used. Using an action makes the server face the character to its target again, and losing a weapon skill costs less than being petrified.")]
+    public bool GazeStopActions = true;
+
     [PropertyDisplay("Auto misdirection: prevent movement under misdirection if angle between normal movement and misdirected is greater than this threshold (set to 180 to disable).")]
     [PropertySlider(0, 180)]
     public float MisdirectionThreshold = 180f;

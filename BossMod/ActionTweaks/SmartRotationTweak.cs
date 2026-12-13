@@ -11,7 +11,10 @@ class SmartRotationConfig : ConfigNode
 
     [PropertyDisplay("Time before gaze activation to start avoiding")]
     [PropertySlider(0, 10, Speed = 0.01f)]
-    public float MinTimeToAvoid = 0.5f;
+    public float MinTimeToAvoid = 1f;
+
+    // set once a saved lead below 1 second has been raised to 1 second (2026-12-14: 0.5 s did not reach the server in time over a long connection)
+    public bool LeadRaisedTo1s;
 }
 
 // Tweak to automatically rotate a character to avoid gazes and similar mechanics.
@@ -27,6 +30,23 @@ public sealed class SmartRotationTweak(WorldState ws, AIHints hints)
     private readonly DisjointSegmentList _forbidden = new();
     private static readonly Angle _minWindow = 5f.Degrees();
     public static bool Enabled => _config.Enabled;
+    public static bool AvoidsGazes => _config.Enabled && _config.AvoidGazes;
+    public static float GazeLead => _config.MinTimeToAvoid; // seconds before a gaze at which the character turns away
+    private readonly bool _leadRaised = RaiseLeadOnce();
+
+    private static bool RaiseLeadOnce()
+    {
+        if (!_config.LeadRaisedTo1s)
+        {
+            _config.LeadRaisedTo1s = true;
+            if (_config.MinTimeToAvoid < 1f)
+            {
+                _config.MinTimeToAvoid = 1f;
+            }
+            _config.Modified.Fire();
+        }
+        return true;
+    }
 
     // return 'ideal orientation' for a spell, or null if spell is not oriented (self-targeted or does not require facing)
     public Angle? GetSpellOrientation(uint spellId, WPos playerPos, bool targetIsSelf, WPos? targetPos, WPos targetLoc)
