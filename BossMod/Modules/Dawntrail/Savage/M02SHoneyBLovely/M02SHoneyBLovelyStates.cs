@@ -4,7 +4,7 @@ sealed class M02SHoneyBLovelyStates : StateMachineBuilder
 {
     public M02SHoneyBLovelyStates(BossModule module) : base(module)
     {
-        DeathPhase(0, SinglePhase).ActivateOnEnter<M02SIdleSpotsJP>().ActivateOnEnter<M02SRangedSpotsJP>();
+        DeathPhase(0, SinglePhase).ActivateOnEnter<M02SIdleSpotsJP>().ActivateOnEnter<M02SH2SpotsJP>().ActivateOnEnter<M02SH1SpotsJP>().ActivateOnEnter<M02SRangedSpotsJP>();
     }
 
     private void SinglePhase(uint id)

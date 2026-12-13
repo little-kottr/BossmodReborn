@@ -9,7 +9,7 @@ sealed class FRUStates : StateMachineBuilder
     public FRUStates(FRU module) : base(module)
     {
         _module = module;
-        SimplePhase(default, Phase1, "P1: Fatebreaker").ActivateOnEnter<FRUMitigation>().ActivateOnEnter<FRUIdleSpotsJP>().ActivateOnEnter<FRUBardSpotsJP>()
+        SimplePhase(default, Phase1, "P1: Fatebreaker").ActivateOnEnter<FRUMitigation>().ActivateOnEnter<FRUIdleSpotsJP>().ActivateOnEnter<FRUH2SpotsJP>().ActivateOnEnter<FRUH1SpotsJP>().ActivateOnEnter<FRUBardSpotsJP>()
             .Raw.Update = () => Module.PrimaryActor.IsDeadOrDestroyed;
         SimplePhase(1u, Phase2, "P2: Usurper of Frost")
             .SetHint(StateMachine.PhaseHint.StartWithDowntime)

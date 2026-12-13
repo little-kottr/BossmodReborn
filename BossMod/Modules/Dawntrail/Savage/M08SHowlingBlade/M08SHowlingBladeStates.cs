@@ -7,7 +7,7 @@ sealed class M08SHowlingBladeStates : StateMachineBuilder
     public M08SHowlingBladeStates(M08SHowlingBlade module) : base(module)
     {
         _module = module;
-        SimplePhase(default, Phase1, "P1").ActivateOnEnter<M08SIdleSpotsJP>()
+        SimplePhase(default, Phase1, "P1").ActivateOnEnter<M08SIdleSpotsJP>().ActivateOnEnter<M08SRangedSpotsJP>().ActivateOnEnter<M08SH2SpotsJP>().ActivateOnEnter<M08SH1SpotsJP>()
             .Raw.Update = () => Module.PrimaryActor.IsDestroyed || Module.PrimaryActor.HPMP.CurHP <= 1u;
         SimplePhase(1u, Phase2, "P2")
             .SetHint(StateMachine.PhaseHint.StartWithDowntime)

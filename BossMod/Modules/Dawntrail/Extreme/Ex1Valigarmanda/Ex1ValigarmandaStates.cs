@@ -4,7 +4,7 @@ sealed class Ex1ValigarmandaStates : StateMachineBuilder
 {
     public Ex1ValigarmandaStates(BossModule module) : base(module)
     {
-        DeathPhase(default, SinglePhase).ActivateOnEnter<Ex1IdleSpotsJP>().ActivateOnEnter<Ex1RangedSpotsJP>();
+        DeathPhase(default, SinglePhase).ActivateOnEnter<Ex1IdleSpotsJP>().ActivateOnEnter<Ex1H2SpotsJP>().ActivateOnEnter<Ex1H1SpotsJP>().ActivateOnEnter<Ex1RangedSpotsJP>();
     }
 
     private void SinglePhase(uint id)

@@ -6,7 +6,7 @@ sealed class M10STheXtremesStates : StateMachineBuilder
     public M10STheXtremesStates(M10STheXtremes module) : base(module)
     {
         _module = module;
-        DeathPhase(default, SinglePhase).ActivateOnEnter<M10SIdleSpotsJP>()
+        DeathPhase(default, SinglePhase).ActivateOnEnter<M10SIdleSpotsJP>().ActivateOnEnter<M10SRangedSpotsJP>().ActivateOnEnter<M10SH2SpotsJP>().ActivateOnEnter<M10SH1SpotsJP>()
             .ActivateOnEnter<ArenaChanges>()
             .ActivateOnEnter<DebuffTracker>();
     }

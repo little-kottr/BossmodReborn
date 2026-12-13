@@ -4,7 +4,7 @@ sealed class M06SSugarRiotStates : StateMachineBuilder
 {
     public M06SSugarRiotStates(BossModule module) : base(module)
     {
-        DeathPhase(default, SinglePhase).ActivateOnEnter<M06SIdleSpotsJP>()
+        DeathPhase(default, SinglePhase).ActivateOnEnter<M06SIdleSpotsJP>().ActivateOnEnter<M06SRangedSpotsJP>().ActivateOnEnter<M06SH2SpotsJP>().ActivateOnEnter<M06SH1SpotsJP>()
             .ActivateOnEnter<ColorRiot>();
     }
 

@@ -40,7 +40,8 @@ sealed class Ex5AutoAddle(BossModule module) : Components.AutoAddle(module, [(ui
 // First Smite of Gloom (radius 10 spread on everyone). In 6 Japanese kills and one recorded JP party pull the tanks took one half of the arena
 // and the other six a 2x3 grid on the other half: melee north row (z 86), healers middle row (z ~100), ranged south row (z 114);
 // columns at x 107/117 (party east) or 83/93 (party west). The caster was always in the eastern column, the physical ranged in the western one.
-// Only the two ranged get a spot here.
+// The ranged and the healers get a spot here. 49 kills: the healers stand on the middle row (z 100.2), H1 in the physical ranged's
+// column (83.0 or 106.7; 33 of 49 within 3) and H2 in the caster's (93.2 or 117.2; 38 of 49).
 // The party is in place several seconds before the 3.7s cast, so this starts with the Memento Mori cast 8.1s before it.
 // That cast also gives the side (the macro's light half): 44566 -> party east in 21 of 21 kills, 44565 -> party west in 29 of 29.
 // The Summoner is on the party half 2.4s (median) after the cast starts, so the spot appears 1s into the cast.
@@ -148,7 +149,7 @@ sealed class SmiteOfGloomGame8(BossModule module) : BossComponent(module)
 
     private WPos? Spot(Actor actor, PartyRolesConfig.Assignment assignment)
     {
-        if (!_active || !_config.SmiteOfGloomGame8 || assignment is not (PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.R2))
+        if (!_active || !_config.SmiteOfGloomGame8 || assignment is not (PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.R2 or PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.H2))
         {
             return null;
         }
@@ -161,9 +162,9 @@ sealed class SmiteOfGloomGame8(BossModule module) : BossComponent(module)
         {
             return null;
         }
-        var r2 = assignment == PartyRolesConfig.Assignment.R2;
+        var r2 = assignment is PartyRolesConfig.Assignment.R2 or PartyRolesConfig.Assignment.H2; // the eastern one of the two; H2 goes with R2, H1 with R1
         // one unit in from the south and east edges: the platform has no wall (Japanese Summoners stand at 117.4, 114.4)
-        return new(side > 0 ? (r2 ? 117f : 106.5f) : (r2 ? 93.5f : 83.2f), 114f);
+        return new(side > 0 ? (r2 ? 117f : 106.5f) : (r2 ? 93.5f : 83.2f), assignment is PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.H2 ? 100.2f : 114f);
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
@@ -212,10 +213,10 @@ sealed class ShockwaveGame8(BossModule module) : BossComponent(module)
         }
     }
 
-    // the pair's waymark for the two ranged: the inner or the outer one, whichever the next Aetherblight leaves safe
+    // the pair's waymark for the two ranged and the two healers (49 kills: H1 on B or 2, H2 on C or 3 at 196 of 197 cones): the inner or the outer one, whichever the next Aetherblight leaves safe
     private WPos? Marker(PartyRolesConfig.Assignment assignment)
     {
-        if (!_config.ShockwaveGame8 || assignment is not (PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.R2))
+        if (!_config.ShockwaveGame8 || assignment is not (PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.R2 or PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.H2))
         {
             return null;
         }
@@ -229,7 +230,7 @@ sealed class ShockwaveGame8(BossModule module) : BossComponent(module)
             return null;
         }
         var blight = Module.FindComponent<Aetherblight>();
-        var i = assignment == PartyRolesConfig.Assignment.R2 ? 1 : 0;
+        var i = assignment is PartyRolesConfig.Assignment.R2 or PartyRolesConfig.Assignment.H2 ? 1 : 0;
         var inner = Snap(_inner[i]);
         var outer = Snap(_outer[i]);
         var innerHit = blight?.NextHits(inner);
@@ -305,6 +306,19 @@ sealed class ShockwaveGame8(BossModule module) : BossComponent(module)
     {
         if (Partner(assignment) is not { } partner)
         {
+            // a healer who carries one of the four pair cones holds the pair's waymark and lets its ranged partner come to it
+            if (assignment is PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.H2 && Marker(assignment) is WPos own)
+            {
+                var mine = Module.FindComponent<Shockwave>()!.CurrentBaits;
+                for (var i = 0; i < mine.Count; ++i)
+                {
+                    if (mine[i].Target == actor)
+                    {
+                        hints.AddGoalSpot(own, 1.5f, mine[i].Activation);
+                        break;
+                    }
+                }
+            }
             return;
         }
         if (Marker(assignment) is WPos marker)
@@ -344,7 +358,9 @@ sealed class ShockwaveGame8(BossModule module) : BossComponent(module)
 }
 
 // The End's Embrace (radius 3 spread). Japanese Summoner kills: tanks outer north, melee inner north, healers outer south, ranged inner south;
-// the R2 Summoner stood at about (106, 104-110), the other ranged at about (95, 104). Only the two ranged get a spot here.
+// the R2 Summoner stood at about (106, 104-110), the other ranged at about (95, 104).
+// Healers (49 kills): first time H1 x 88 (42 of 49 within 3) and H2 x 112.3 (44 of 49), z 104-110; second time on the party's row,
+// H1 x 87.5 and H2 x 112.3 (45 and 44 of 49).
 sealed class TheEndsEmbraceGame8(BossModule module) : BossComponent(module)
 {
     private readonly Ex5NecronConfig _config = Service.Config.Get<Ex5NecronConfig>();
@@ -387,7 +403,7 @@ sealed class TheEndsEmbraceGame8(BossModule module) : BossComponent(module)
     // north (z 92.5, 10 kills) or south (z 103.5, 4 kills) of the middle, R1 at x 93 and R2 at x 107; the row is read from the party.
     private WPos? Spot(PartyRolesConfig.Assignment assignment, Actor actor)
     {
-        if (!_active || !_config.TheEndsEmbraceGame8 || assignment is not (PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.R2))
+        if (!_active || !_config.TheEndsEmbraceGame8 || assignment is not (PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.R2 or PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.H2))
         {
             return null;
         }
@@ -395,10 +411,10 @@ sealed class TheEndsEmbraceGame8(BossModule module) : BossComponent(module)
         {
             return null; // the cast bar has to be up for a moment before anyone walks to a spread spot
         }
-        var r2 = assignment == PartyRolesConfig.Assignment.R2;
+        var r2 = assignment is PartyRolesConfig.Assignment.R2 or PartyRolesConfig.Assignment.H2; // the eastern one of the two; H2 goes with R2, H1 with R1
         if (_count <= 1)
         {
-            return r2 ? new WPos(104.5f, 107f) : new WPos(95f, 104.5f);
+            return assignment is PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.H2 ? (r2 ? new WPos(112.3f, 106f) : new WPos(88f, 107f)) : r2 ? new WPos(104.5f, 107f) : new WPos(95f, 104.5f);
         }
         int north = 0, south = 0;
         foreach (var p in Raid.WithoutSlot(false, true, true))
@@ -420,7 +436,7 @@ sealed class TheEndsEmbraceGame8(BossModule module) : BossComponent(module)
         {
             return null;
         }
-        return new WPos(r2 ? 107f : 93f, north > south ? 92.5f : 103.5f);
+        return new WPos(assignment is PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.H2 ? (r2 ? 112.3f : 87.5f) : r2 ? 107f : 93f, north > south ? 92.5f : 103.5f);
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)

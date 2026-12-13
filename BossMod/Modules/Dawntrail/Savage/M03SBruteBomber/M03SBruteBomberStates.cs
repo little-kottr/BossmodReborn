@@ -4,7 +4,7 @@ sealed class M03SBruteBomberStates : StateMachineBuilder
 {
     public M03SBruteBomberStates(BossModule module) : base(module)
     {
-        DeathPhase(default, SinglePhase).ActivateOnEnter<M03SIdleSpotsJP>().ActivateOnEnter<M03SRangedSpotsJP>();
+        DeathPhase(default, SinglePhase).ActivateOnEnter<M03SIdleSpotsJP>().ActivateOnEnter<M03SH2SpotsJP>().ActivateOnEnter<M03SH1SpotsJP>().ActivateOnEnter<M03SRangedSpotsJP>();
     }
 
     private void SinglePhase(uint id)

@@ -18,7 +18,7 @@ sealed class Ex5NecronStates : StateMachineBuilder
             return doom?.NumDooms > 0 && module.PrimaryActor.IsTargetable;
         }
         SimplePhase(default, Phase1, "P1")
-            .ActivateOnEnter<Intermission>().ActivateOnEnter<Ex5IdleSpotsJP>().ActivateOnEnter<Ex5RangedSpotsJP>().ActivateOnEnter<Ex5AutoAddle>().ActivateOnEnter<ShockwaveGame8>().ActivateOnEnter<TheEndsEmbraceGame8>().ActivateOnEnter<FearOfDeathGame8>().ActivateOnEnter<EdgeGuardGame8>()
+            .ActivateOnEnter<Intermission>().ActivateOnEnter<Ex5IdleSpotsJP>().ActivateOnEnter<Ex5H2SpotsJP>().ActivateOnEnter<Ex5H1SpotsJP>().ActivateOnEnter<Ex5RangedSpotsJP>().ActivateOnEnter<Ex5AutoAddle>().ActivateOnEnter<ShockwaveGame8>().ActivateOnEnter<TheEndsEmbraceGame8>().ActivateOnEnter<FearOfDeathGame8>().ActivateOnEnter<EdgeGuardGame8>()
             .Raw.Update = () => module.PrimaryActor.IsDead || IntermissionStarted();
         SimplePhase(1u, Intermission, "P2")
             .Raw.Update = () => module.PrimaryActor.IsDead || TrackDoom();

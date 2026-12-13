@@ -4,7 +4,7 @@ sealed class M11STheTyrantStates : StateMachineBuilder
 {
     public M11STheTyrantStates(BossModule module) : base(module)
     {
-        DeathPhase(default, SinglePhase).ActivateOnEnter<M11SIdleSpotsJP>()
+        DeathPhase(default, SinglePhase).ActivateOnEnter<M11SIdleSpotsJP>().ActivateOnEnter<M11SRangedSpotsJP>().ActivateOnEnter<M11SH2SpotsJP>().ActivateOnEnter<M11SH1SpotsJP>()
             .ActivateOnEnter<ArenaChanges>();
     }
 

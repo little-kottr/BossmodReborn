@@ -5,7 +5,7 @@ sealed class Ex7DoomtrainStates : StateMachineBuilder
     public Ex7DoomtrainStates(BossModule module) : base(module)
     {
         var aether = Module.Enemies((uint)OID.Aether);
-        SimplePhase(default, Phase1, "Cars 1-3 + intermission").ActivateOnEnter<Ex7IdleSpotsJP>().ActivateOnEnter<Ex7RangedSpotsJP>().ActivateOnEnter<DoomtrainGame8>()
+        SimplePhase(default, Phase1, "Cars 1-3 + intermission").ActivateOnEnter<Ex7IdleSpotsJP>().ActivateOnEnter<Ex7H2SpotsJP>().ActivateOnEnter<Ex7H1SpotsJP>().ActivateOnEnter<Ex7RangedSpotsJP>().ActivateOnEnter<DoomtrainGame8>()
             .ActivateOnEnter<ArenaChanges>()
             .Raw.Update = () =>
             {

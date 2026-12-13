@@ -5,7 +5,7 @@ sealed class Ex4ZeleniaStates : StateMachineBuilder
     public Ex4ZeleniaStates(BossModule module) : base(module)
     {
         // splitting fight into 3 parts since you will likely be able to skip mechs in phase 1 once item lvl goes up
-        SimplePhase(default, Phase1, "P1").ActivateOnEnter<Ex4IdleSpotsJP>().ActivateOnEnter<Ex4RangedSpotsJP>().ActivateOnEnter<EscelonsFallGame8>()
+        SimplePhase(default, Phase1, "P1").ActivateOnEnter<Ex4IdleSpotsJP>().ActivateOnEnter<Ex4H2SpotsJP>().ActivateOnEnter<Ex4H1SpotsJP>().ActivateOnEnter<Ex4RangedSpotsJP>().ActivateOnEnter<EscelonsFallGame8>()
             .ActivateOnEnter<ThornedCatharsisRaidwide>()
             .ActivateOnEnter<PerfumedQuietusRaidwide>()
             .Raw.Update = () => Module.PrimaryActor.IsDeadOrDestroyed || (Module.PrimaryActor.CastInfo?.Action.ID ?? 0u) == (uint)AID.BlessedBarricade;

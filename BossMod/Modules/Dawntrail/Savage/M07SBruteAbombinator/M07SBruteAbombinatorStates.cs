@@ -6,7 +6,7 @@ sealed class M07SBruteAbombinatorStates : StateMachineBuilder
 
     public M07SBruteAbombinatorStates(BossModule module) : base(module)
     {
-        DeathPhase(default, SinglePhase).ActivateOnEnter<M07SIdleSpotsJP>();
+        DeathPhase(default, SinglePhase).ActivateOnEnter<M07SIdleSpotsJP>().ActivateOnEnter<M07SRangedSpotsJP>().ActivateOnEnter<M07SH2SpotsJP>().ActivateOnEnter<M07SH1SpotsJP>();
     }
 
     private void SinglePhase(uint id)

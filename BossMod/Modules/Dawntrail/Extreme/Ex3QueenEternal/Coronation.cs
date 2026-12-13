@@ -55,7 +55,7 @@ sealed class Coronation(BossModule module) : Components.GenericAOEs(module, (uin
     // 2026-12-11 21:16 and 23:56: with no spot given, the Bard stood near the middle of the arena, inside its own terminal's beam, both times.
     private WPos? Spot(Actor player)
     {
-        if (!_config.CoronationGame8 || WorldState.CurrentTime < _activation.AddSeconds(-9.6d))
+        if (!_config.CoronationGame8 || Groups.Count == 0 || _activation == default || WorldState.CurrentTime < _activation.AddSeconds(-9.6d))
         {
             return null; // the tethers have to be on screen for a moment before anyone runs
         }

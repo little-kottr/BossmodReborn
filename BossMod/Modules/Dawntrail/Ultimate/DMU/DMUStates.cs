@@ -8,7 +8,7 @@ sealed class DMUStates : StateMachineBuilder
     {
         _module = module;
 
-        SimplePhase(0u, Phase1, "P1").ActivateOnEnter<DMUIdleSpotsJP>().ActivateOnEnter<DMURangedSpotsJP>()
+        SimplePhase(0u, Phase1, "P1").ActivateOnEnter<DMUIdleSpotsJP>().ActivateOnEnter<DMUH2SpotsJP>().ActivateOnEnter<DMUH1SpotsJP>().ActivateOnEnter<DMURangedSpotsJP>()
             .ActivateOnEnter<RevoltingRuinIIIFirst>()
             .ActivateOnEnter<RevoltingRuinIIISecond>()
             .Raw.Update = () => !Module.PrimaryActor.IsTargetable;

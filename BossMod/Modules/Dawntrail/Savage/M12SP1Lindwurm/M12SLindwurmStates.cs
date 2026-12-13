@@ -25,7 +25,7 @@ sealed class M12SLindwurmStates : StateMachineBuilder
         .ActivateOnEnter<VenomousScourgeGame8>()
         .ActivateOnEnter<CurtainCallGame8>()
         .ActivateOnEnter<M12SP1AutoAddle>()
-        .ActivateOnEnter<M12SP1IdleSpotsJP>().ActivateOnEnter<M12SP1RangedSpotsJP>()
+        .ActivateOnEnter<M12SP1IdleSpotsJP>().ActivateOnEnter<M12SP1H2SpotsJP>().ActivateOnEnter<M12SP1H1SpotsJP>().ActivateOnEnter<M12SP1RangedSpotsJP>()
         .ActivateOnEnter<TheFixer>()
         .ActivateOnEnter<MortalSlayer>()
         .ActivateOnEnter<BurstingGrotesquerieAct1>()
