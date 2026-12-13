@@ -85,6 +85,7 @@ sealed class Coronation(BossModule module) : Components.GenericAOEs(module, (uin
         if (Spot(actor) is WPos spot)
         {
             hints.AddGoalSpot(spot, 1f, _activation);
+            hints.GroundSpots.Add(spot); // for a host to mark on the floor: the corner or edge middle that is this player's
         }
     }
 

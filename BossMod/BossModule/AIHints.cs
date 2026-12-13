@@ -169,6 +169,10 @@ public sealed class AIHints
     public WPos? IdleSpot;
     // what this player has to find on a busy screen (the tower or orb that is theirs): for a host to mark, never a place to walk to
     public readonly List<WPos> Beacons = [];
+
+    // a place on the floor that is the player's own right now (a corner, an edge middle), for a host to mark where it is.
+    // Unlike a beacon it gets no line from the player: next to a tether such a line reads as a second tether
+    public readonly List<WPos> GroundSpots = [];
     // where this player's spot will be after the current one, when the mechanic has already shown it: for a host to preview, never a place to walk to yet
     public WPos? NextSpot;
     // the role spot (and the one after it) has to be stood on exactly, not within a yalm: for a host to draw a dot instead of a ring
@@ -259,6 +263,7 @@ public sealed class AIHints
         RoleSpots.Clear();
         IdleSpot = null;
         Beacons.Clear();
+        GroundSpots.Clear();
         NextSpot = null;
         RoleSpotExact = false;
         _allyZones.Clear();

@@ -35,6 +35,7 @@ public sealed class EmbeddedEngine : IDisposable
 
     public WPos? Destination { get; private set; } // where the movement logic wants the player right now (mechanic spot or dodge)
     public IReadOnlyList<WPos> Beacons => _hints.Beacons; // the tower or orb that is the player's own right now, for a host to mark
+    public IReadOnlyList<WPos> GroundSpots => _hints.GroundSpots; // a spot on the floor that is the player's own, marked where it is
     public WPos? RoleSpot { get; private set; }    // the spot a mechanic gives this slot right now, wherever the player stands
     public bool RoleSpotExact { get; private set; } // it has to be stood on exactly
     public WPos? NextSpot { get; private set; }    // the spot that follows the current one, once the fight has shown it
