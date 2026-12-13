@@ -25,6 +25,7 @@ public sealed class EmbeddedEngine : IDisposable
     private TimeSpan _prevUpdateTime;
     private DateTime _nextBuild;
     private BossModule? _lastModule;
+    private DateTime _nextRoleCheck;
 
     // party slot of the player; the rest of the party is filled in by job
     public PartyRolesConfig.Assignment PreferredRole = PartyRolesConfig.Assignment.Unassigned;
@@ -41,6 +42,24 @@ public sealed class EmbeddedEngine : IDisposable
     public string? ActiveModule => _bossmod.ActiveModule?.GetType().Name;
     public string? ActiveState => _bossmod.ActiveModule?.StateMachine.ActiveState?.Name;
     public PartyRolesConfig.Assignment PlayerRole => _roles[_ws.Party.Members[PartyState.PlayerSlot].ContentId];
+
+    // for the host's log: what is loaded, whether the fight has started, how many of the party are present and whether their roles are a valid set
+    public string Diagnostics
+    {
+        get
+        {
+            var present = 0;
+            for (var i = 0; i < PartyState.MaxPartySize; ++i)
+            {
+                if (_ws.Party[i] != null)
+                {
+                    ++present;
+                }
+            }
+            var m = _bossmod.ActiveModule;
+            return $"zone {_ws.CurrentZone}/{_ws.CurrentCFCID}, modules loaded {_bossmod.LoadedModules.Count}, in fight {(m?.StateMachine.ActivePhase != null ? "yes" : "no")}, party {present}, roles {(_roles.AssignmentsPerSlot(_ws.Party).Length != 0 ? "valid" : "incomplete")}, role spots {_hints.RoleSpots.Count}, zones {_hints.ForbiddenZones.Count}";
+        }
+    }
 
     public unsafe EmbeddedEngine(IDalamudPluginInterface dalamud, IDataManager dataManager)
     {
@@ -139,6 +158,16 @@ public sealed class EmbeddedEngine : IDisposable
         {
             _lastModule = module;
             if (module != null)
+            {
+                AssignRoles();
+            }
+        }
+        else if (module != null && _ws.CurrentTime >= _nextRoleCheck)
+        {
+            // the fight loads on entering the duty, before everyone has loaded in: with anyone missing the set of roles is invalid and
+            // every role-based spot and marker is skipped without a sign of it. Keep checking, and assign again until the set is valid
+            _nextRoleCheck = _ws.CurrentTime.AddSeconds(2d);
+            if (_roles.AssignmentsPerSlot(_ws.Party).Length == 0)
             {
                 AssignRoles();
             }

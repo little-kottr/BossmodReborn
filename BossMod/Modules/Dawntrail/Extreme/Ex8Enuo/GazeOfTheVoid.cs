@@ -110,6 +110,17 @@ sealed class GazeOfTheVoidSoaks(BossModule module) : BossComponent(module)
             PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.H2 => 3,
             _ => -1
         };
+        if (want < 0)
+        {
+            // no party role set for this slot (roles are assigned once, when the fight loads): the place follows from the job
+            want = Raid[slot]?.Role switch
+            {
+                Role.Melee => 1,
+                Role.Ranged => 2,
+                Role.Healer => 3,
+                _ => -1
+            };
+        }
         return want < 0 || orb.ClockOrder == want;
     }
 
