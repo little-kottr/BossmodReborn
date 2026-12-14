@@ -22,6 +22,7 @@ public sealed class AIHintsBuilder : IDisposable
     private float _cachedObstacleRes;
     private DateTime _rsrNoCastingUntil;
     private bool _playerWasDead;
+    private readonly FairyPlacement _fairy;
     private DateTime _rsrNoCastingExpiry;
 
     private static readonly uint[] invincibleStatuses =
@@ -45,6 +46,7 @@ public sealed class AIHintsBuilder : IDisposable
         _zmm = zmm;
         _rsr = rsr;
         Obstacles = new(ws);
+        _fairy = new(ws, bmm);
         _subscriptions = new
         (
             ws.Actors.CastStarted.Subscribe(OnCastStarted),
@@ -109,6 +111,10 @@ public sealed class AIHintsBuilder : IDisposable
             }
             var inFate = Utils.IsPlayerSyncedToFate(_ws);
             FillEnemies(hints, isTank, inFate, outOfCombatPriority);
+            if (playerSlot == PartyState.PlayerSlot)
+            {
+                _fairy.Update(hints, player);
+            }
             if (activeModule != null)
             {
                 activeModule.CalculateAIHints(playerSlot, player, playerAssignment, hints);
