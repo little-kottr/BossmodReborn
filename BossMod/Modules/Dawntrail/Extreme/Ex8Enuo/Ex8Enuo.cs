@@ -4,7 +4,8 @@ sealed class Meteorain(BossModule module) : Components.RaidwideCast(module, (uin
 
 sealed class Almagest(BossModule module) : Components.RaidwideCast(module, (uint)AID.Almagest);
 
-sealed class VacuumAOE(BossModule module) : Components.Voidzone(module, 7f, FindVacuums)
+// IUnderfootWarning on the Vacuum zones: the orbs and their rings are dark on a dark floor, a host outlines the one the player stands in
+sealed class VacuumAOE(BossModule module) : Components.Voidzone(module, 7f, FindVacuums), IUnderfootWarning
 {
     private static Actor[] FindVacuums(BossModule module)
     {
@@ -29,12 +30,12 @@ sealed class VacuumAOE(BossModule module) : Components.Voidzone(module, 7f, Find
     }
 }
 
-sealed class VacuumArc1(BossModule module) : Components.SimpleAOEs(module, (uint)AID.SilentTorrentArc1, new AOEShapeDonutSector(17f, 19f, 20f.Degrees()));
+sealed class VacuumArc1(BossModule module) : Components.SimpleAOEs(module, (uint)AID.SilentTorrentArc1, new AOEShapeDonutSector(17f, 19f, 20f.Degrees())), IUnderfootWarning;
 
-sealed class VacuumArc2(BossModule module) : Components.SimpleAOEs(module, (uint)AID.SilentTorrentArc2, new AOEShapeDonutSector(17f, 19f, 30f.Degrees()));
+sealed class VacuumArc2(BossModule module) : Components.SimpleAOEs(module, (uint)AID.SilentTorrentArc2, new AOEShapeDonutSector(17f, 19f, 30f.Degrees())), IUnderfootWarning;
 
-sealed class VacuumArc3(BossModule module) : Components.SimpleAOEs(module, (uint)AID.SilentTorrentArc3, new AOEShapeDonutSector(17f, 19f, 10f.Degrees()));
-sealed class VacuumTelegraph(BossModule module) : Components.SimpleAOEGroups(module, [(uint)AID.SilentTorrentDash, (uint)AID.SilentTorrentDash2, (uint)AID.SilentTorrentDash3], new AOEShapeCircle(7f));
+sealed class VacuumArc3(BossModule module) : Components.SimpleAOEs(module, (uint)AID.SilentTorrentArc3, new AOEShapeDonutSector(17f, 19f, 10f.Degrees())), IUnderfootWarning;
+sealed class VacuumTelegraph(BossModule module) : Components.SimpleAOEGroups(module, [(uint)AID.SilentTorrentDash, (uint)AID.SilentTorrentDash2, (uint)AID.SilentTorrentDash3], new AOEShapeCircle(7f)), IUnderfootWarning;
 
 sealed class DeepFreezeFlares(BossModule module) : Components.SpreadFromCastTargets(module, (uint)AID.DeepFreeze, 10f);
 

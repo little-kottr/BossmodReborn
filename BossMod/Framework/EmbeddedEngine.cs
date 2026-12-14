@@ -42,6 +42,8 @@ public sealed class EmbeddedEngine : IDisposable
     public uint FootRingColor => _hints.FootRingColor;   // a ring at the player's feet in a colour with a meaning (0xRRGGBB, 0 = none)
     public WDir FootRingToward => _hints.FootRingToward; // and the way it points on the floor (zero = none)
     public WPos? IdleSpot { get; private set; }    // where the player's slot waits between mechanics, if the fight has a table
+    private readonly List<WPos[]> _underfoot = [];
+    public IReadOnlyList<WPos[]> UnderfootZones => _underfoot; // closed outlines of the hard-to-see danger zones the player stands in right now
     public string? ActiveModule => _bossmod.ActiveModule?.GetType().Name;
     public string? ActiveState => _bossmod.ActiveModule?.StateMachine.ActiveState?.Name;
     public PartyRolesConfig.Assignment PlayerRole => _roles[_ws.Party.Members[PartyState.PlayerSlot].ContentId];
@@ -185,6 +187,11 @@ public sealed class EmbeddedEngine : IDisposable
         RoleSpot = _hints.RoleSpots.Count != 0 ? _hints.RoleSpots[0].spot : null;
         RoleSpotExact = _hints.RoleSpotExact;
         var player = _ws.Party.Player();
+        _underfoot.Clear();
+        if (module?.StateMachine.ActiveState != null && player != null && !player.IsDeadOrDestroyed)
+        {
+            UnderfootWarning.Collect(module, PartyState.PlayerSlot, player, _underfoot);
+        }
         // inside a fight module: role spots, stacks, spreads and dodges. Outside one the hints only hold what the generic logic
         // recognises as dangerous right now (casts of trash and of bosses without a module): then the nearest safe spot is the answer
         var inFight = module?.StateMachine.ActiveState != null;
