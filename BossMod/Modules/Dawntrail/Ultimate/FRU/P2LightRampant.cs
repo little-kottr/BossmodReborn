@@ -364,10 +364,17 @@ sealed class P2LightRampantAITowers(BossModule module) : BossComponent(module)
     private readonly FRUConfig _config = Service.Config.Get<FRUConfig>();
 
     private const float BaitOffset = 8;
+    // People have to find their place in the count before they walk. A party-finder group on 12-15 (two Light Rampants): chained players start 1.6-2.9 s after the
+    // chains appear (median 2.4 s), puddle players 1.3-2.3 s. With automatic movement on, the spot is held back this long; the mover's own reaction delay follows.
+    private const double CountingDelay = 1.5d;
+    private const double TowerDelay = 10.3d; // the towers are created when the markers appear and resolve this long after
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         if (_puddles == null || _towers == null)
+            return;
+        if (_towers.Towers.Count != 0 && WorldState.CurrentTime < _towers.Towers.Ref(0).Activation.AddSeconds(CountingDelay - TowerDelay)
+            && (AI.AIManager.Instance?.Beh != null || Autorotation.MiscAI.NormalMovement.Instance != null))
             return;
 
         var baitsOn = _puddles.ActiveBaitsOn(actor);
