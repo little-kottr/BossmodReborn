@@ -517,6 +517,12 @@ sealed class P2TwinStillnessSilence(BossModule module) : Components.GenericAOEs(
     private readonly WPos[] _slideBackPos = new WPos[PartyState.MaxPartySize]; // used for hints only
     private P2SinboundHolyVoidzone? _voidzones; // used for hints only
     private const float SlideDistance = 32f;
+    // The second hit follows the first by 2.1 s and a 32-yalm slide takes about 1.2 s. It is known from the cast name, so the second slide
+    // starts this long after the first hit has landed instead of waiting out a reaction delay (seen live: 0.5-0.8 s, arriving as the second hit landed).
+    private const double SecondSlideDelay = 0.12d;
+    private DateTime _firstDoneAt;
+    private readonly DateTime[] _pushUntil = new DateTime[PartyState.MaxPartySize];
+    private readonly WDir[] _pushOff = new WDir[PartyState.MaxPartySize];
 
     private readonly AOEShapeCone _shapeFront = new(30f, 135f.Degrees());
     private readonly AOEShapeCone _shapeBack = new(30f, 45f.Degrees());
@@ -541,6 +547,13 @@ sealed class P2TwinStillnessSilence(BossModule module) : Components.GenericAOEs(
     {
         if (_voidzones == null || _source == null)
             return;
+
+        if (_thinIce[slot] && WorldState.CurrentTime < _pushUntil[slot])
+        {
+            // keep the input up for a moment so the slide is sure to start
+            hints.ForcedMovement = _pushOff[slot].ToVec3();
+            return;
+        }
 
         if (!_thinIce[slot])
         {
@@ -636,16 +649,28 @@ sealed class P2TwinStillnessSilence(BossModule module) : Components.GenericAOEs(
                 zoneList.ForbidInfiniteCone(nextAOE.Origin, nextAOE.Rotation, ((AOEShapeCone)nextAOE.Shape).HalfAngle);
 
                 // prefer to return to the starting spot, for more natural preposition for next mechanic
+                WPos? slideTo = null;
                 if (AOEs.Count == 1 && _slideBackPos[slot] != default && !zoneList.Forbidden.Contains(Angle.FromDirection(_slideBackPos[slot] - actor.Position).Rad))
                 {
-                    hints.AddForbiddenZone(new SDInvertedCircle(_slideBackPos[slot], 1f), DateTime.MaxValue);
+                    slideTo = _slideBackPos[slot];
                 }
                 else if (WidestAllowed(zoneList) is var best && best.max.Rad > best.min.Rad)
                 {
                     var dir = 0.5f * (best.min + best.max);
-                    hints.AddForbiddenZone(new SDInvertedCircle(actor.Position + SlideDistance * dir.ToDirection(), 1f), DateTime.MaxValue);
+                    slideTo = actor.Position + SlideDistance * dir.ToDirection();
                 }
                 // else: no good direction can be found, wait for a bit, maybe voidzone will disappear
+                if (slideTo != null)
+                {
+                    hints.AddForbiddenZone(new SDInvertedCircle(slideTo.Value, 1f), DateTime.MaxValue);
+                    if (NumCasts == 1 && AOEs.Count == 1 && _firstDoneAt != default && WorldState.CurrentTime >= _firstDoneAt.AddSeconds(SecondSlideDelay)
+                        && (AI.AIManager.Instance?.Beh != null || Autorotation.MiscAI.NormalMovement.Instance != null)) // only when automatic movement is on
+                    {
+                        _pushOff[slot] = slideTo.Value - actor.Position;
+                        _pushUntil[slot] = WorldState.FutureTime(0.3d);
+                        hints.ForcedMovement = _pushOff[slot].ToVec3();
+                    }
+                }
             }
         }
         // else: we are already sliding, nothing to do...
@@ -676,6 +701,8 @@ sealed class P2TwinStillnessSilence(BossModule module) : Components.GenericAOEs(
         if (spell.Action.ID is (uint)AID.TwinStillnessFirst or (uint)AID.TwinStillnessSecond or (uint)AID.TwinSilenceFirst or (uint)AID.TwinSilenceSecond)
         {
             ++NumCasts;
+            if (NumCasts == 1)
+                _firstDoneAt = WorldState.CurrentTime;
             if (AOEs.Count != 0)
                 AOEs.RemoveAt(0);
         }

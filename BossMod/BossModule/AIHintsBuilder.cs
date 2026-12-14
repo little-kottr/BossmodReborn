@@ -21,6 +21,7 @@ public sealed class AIHintsBuilder : IDisposable
     private int _cachedObstacleViewH;
     private float _cachedObstacleRes;
     private DateTime _rsrNoCastingUntil;
+    private bool _playerWasDead;
     private DateTime _rsrNoCastingExpiry;
 
     private static readonly uint[] invincibleStatuses =
@@ -63,6 +64,17 @@ public sealed class AIHintsBuilder : IDisposable
     public void Update(AIHints hints, int playerSlot, bool moveImminent)
     {
         var player = _ws.Party[playerSlot];
+
+        // Automatic movement switches off when the player dies, so a raised character does not walk off by itself. It is switched back on by hand.
+        if (playerSlot == PartyState.PlayerSlot && player != null)
+        {
+            if (player.IsDead && !_playerWasDead && AI.AIManager.Instance is { Beh: not null } ai)
+            {
+                ai.SwitchToIdle();
+                Service.Logger?.Information("[AI] switched off: the player died");
+            }
+            _playerWasDead = player.IsDead;
+        }
 
         hints.Clear();
         if (moveImminent || player?.PendingKnockbacks.Count > 0)
