@@ -100,13 +100,19 @@ sealed class P3UltimateRelativity(BossModule module) : Components.CastCounter(mo
             switch (range)
             {
                 case RangeHintOut:
+                    // Japanese parties take Dark Fire well outside the hourglass ring: 24 kills, 168 fires, median 16.2 y from the centre
+                    // (quartiles 14.7-17.3; R1 17.1, R2 15.9). At max melee the 8 y fire reaches the players stacked in the middle if they
+                    // drift: in 40 simulated rolls against AnoMech's JP bots it clipped a party member twice.
+                    var outRange = _config.JapaneseOverrides ? 16f : 9f;
                     if (WorldState.CurrentTime < _nextImminent)
                     {
                         // there's still time, around maxmelee at assigned direction
-                        hints.AddForbiddenZone(new SDInvertedCircle(SafeSpot(slot, 9f), 1f), _nextImminent);
+                        hints.AddForbiddenZone(new SDInvertedCircle(SafeSpot(slot, outRange), 1f), _nextImminent);
                     }
                     else
                     {
+                        if (_config.JapaneseOverrides)
+                            hints.AddForbiddenZone(new SDInvertedCircle(SafeSpot(slot, outRange), 2f), DateTime.MaxValue); // stay out there while it resolves
                         // ok, out is imminent, gtfo - we need to avoid clipping people, avoid dark blizzard (if it's being resolved now), and avoid lasers (if any)
                         var avoidBlizzard = NumCasts == 2;
                         var party = Raid.WithSlot(false, true, true);
