@@ -74,6 +74,10 @@ public sealed class AIHintsBuilder : IDisposable
                 Service.Logger?.Information("[AI] switched off: the player died");
             }
             _playerWasDead = player.IsDead;
+            if (!player.InCombat && !player.IsDead)
+            {
+                AI.ReactionWindowsData.ResetOccurrences(); // cast bars are counted per pull
+            }
         }
 
         hints.Clear();
@@ -321,6 +325,10 @@ public sealed class AIHintsBuilder : IDisposable
 
     private void OnCastStarted(Actor actor)
     {
+        if (actor.CastInfo is { } started && !actor.IsAlly && actor.Type is ActorType.Enemy or ActorType.Helper)
+        {
+            AI.ReactionWindowsData.NoteCastStarted(started.Action.ID, _ws.CurrentTime);
+        }
         if (_bmm.ActiveModule?.StateMachine.ActivePhase != null) // no need to do all of this if it won't be used anyway
         {
             return;

@@ -54,29 +54,45 @@ sealed class AIBehaviour(AIController ctrl, RotationModuleManager autorot, Prese
     // Reaction delay for a new destination: random around the configured value, since a person never reacts in exactly the same time twice.
     // Where Japanese Summoner logs show a consistent time between the cast bar that is up right now and the players starting to move,
     // that time (counted from the start of the cast) is the upper limit instead of the upper end of the variation.
+    // Where ReactionWindowsData has a window for the cast bar (one experienced player's timing, per occurrence of the bar), the start falls inside
+    // that window, counted from the start of the cast: some mechanics are moved on at once, others are deliberately waited out.
     private double ReactionDelay()
     {
         var mid = _config.MoveDelay;
         var spread = Math.Clamp(_config.MoveDelayVariation, 0f, 0.9f);
-        var lo = mid * (1d - spread);
-        var hi = mid * (1d + spread);
+        var baseLo = mid * (1d - spread);
+        var baseHi = mid * (1d + spread);
+        var lo = baseLo;
+        var hi = baseHi;
         if (_config.MoveDelayFromLogs)
         {
             var latest = float.MaxValue;
             foreach (var a in WorldState.Actors)
             {
-                if (a.CastInfo is { } cast && !a.IsAlly && a.Type is ActorType.Enemy or ActorType.Helper && cast.ElapsedTime < latest && ReactionTimingsData.Typical.TryGetValue(cast.Action.ID, out var typical))
+                if (a.CastInfo is not { } cast || a.IsAlly || a.Type is not (ActorType.Enemy or ActorType.Helper) || cast.ElapsedTime >= latest)
+                {
+                    continue;
+                }
+                if (ReactionWindowsData.TryGet(cast.Action.ID, out var wlo, out var whi))
+                {
+                    latest = cast.ElapsedTime;
+                    // if the window has already passed when the spot becomes known, the ordinary range applies
+                    var from = Math.Max(baseLo, wlo - cast.ElapsedTime);
+                    var to = (double)(whi - cast.ElapsedTime);
+                    (lo, hi) = to >= from ? (from, to) : (baseLo, baseHi);
+                }
+                else if (ReactionTimingsData.Typical.TryGetValue(cast.Action.ID, out var typical))
                 {
                     latest = cast.ElapsedTime;
                     // if the usual moment has already passed when the spot becomes known, the ordinary range applies
                     var remaining = typical - cast.ElapsedTime;
-                    hi = remaining >= lo ? remaining : mid * (1d + spread);
+                    (lo, hi) = (baseLo, remaining >= baseLo ? remaining : baseHi);
                 }
             }
         }
         var delay = lo + Random.Shared.NextDouble() * (hi - lo);
         // a longer wait taken from the logs must not eat the time needed to get there
-        return Math.Min(delay, Math.Max(lo, _naviDecision.LeewaySeconds - 0.5f));
+        return Math.Min(delay, Math.Max(baseLo, _naviDecision.LeewaySeconds - 0.5f));
     }
 
     public async Task Execute(Actor player, Actor master)
