@@ -101,8 +101,56 @@ sealed class P2MirrorMirrorHouseOfLight(BossModule module) : Components.GenericB
         }
     }
 
+    // Japanese parties: the four ranged players stand in a tight row right in front of their mirror (24 kills, medians, quartiles within 0.5 yalms).
+    // 'along' is the distance from the middle on the line to the mirror (the mirror is at 20), 'side' is yalms clockwise (+) or counterclockwise (-) of it.
+    // Blue mirror: H1 and R1 clockwise, R2 and H2 counterclockwise, the healers at the wall and the DPS a step in.
+    // Red mirror: the healers the same; if it is clockwise of the blue one R1 stands in front and R2 counterclockwise, otherwise R1 clockwise and R2 in front.
+    private (WPos pos, DateTime activation)? JapaneseSpot(PartyRolesConfig.Assignment assignment)
+    {
+        if (_blueMirror == null || assignment is not (PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.H2 or PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.R2))
+            return null;
+        var sources = CurrentSources;
+        if (sources.Count < 2)
+            return null;
+        var origin = sources[1]; // blue mirror, then the red mirror nearer to it
+        var toMirror = origin.Actor.Position - Arena.Center;
+        if (toMirror.LengthSq() < 100f)
+            return null;
+        var u = toMirror.Normalized();
+        var cw = new WDir(-u.Z, u.X);
+        float along, side;
+        if (NumCasts == 0)
+        {
+            (along, side) = assignment switch
+            {
+                PartyRolesConfig.Assignment.H1 => (18.9f, 2.2f),
+                PartyRolesConfig.Assignment.H2 => (19.2f, -1.9f),
+                PartyRolesConfig.Assignment.R1 => (18.1f, 1.4f),
+                _ => (18.1f, -1.5f)
+            };
+        }
+        else
+        {
+            var blue = _blueMirror.Value.ToDirection();
+            var redClockwise = new WDir(-blue.Z, blue.X).Dot(u) > 0f;
+            (along, side) = assignment switch
+            {
+                PartyRolesConfig.Assignment.H1 => (19.3f, 2.5f),
+                PartyRolesConfig.Assignment.H2 => (19.3f, -2.4f),
+                PartyRolesConfig.Assignment.R1 => redClockwise ? (17.6f, 0.2f) : (17.9f, 1.6f),
+                _ => redClockwise ? (18f, -1.6f) : (18f, 0f)
+            };
+        }
+        return (Arena.Center + along * u + side * cw, origin.Activation);
+    }
+
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
+        if (_config.JapaneseOverrides && JapaneseSpot(assignment) is { } jp)
+        {
+            hints.AddForbiddenZone(new SDInvertedCircle(jp.pos, 0.75f), jp.activation);
+            return;
+        }
         var group = (NumCasts == 0 ? _config.P2MirrorMirror1SpreadSpots : _config.P2MirrorMirror2SpreadSpots)[assignment];
         var sources = CurrentSources;
         if (sources.Count < 2 || _blueMirror == null || group < 0)
