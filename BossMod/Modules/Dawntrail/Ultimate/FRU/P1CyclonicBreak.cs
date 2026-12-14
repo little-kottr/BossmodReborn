@@ -111,8 +111,10 @@ sealed class P1CyclonicBreakAIBait(BossModule module) : BossComponent(module)
         if (clockspot < 0 || _spreadStack == null || !_spreadStack.Active)
             return; // no assignment
         var assignedDirection = (180f - 45f * clockspot).Degrees();
-        // TODO: think about melee vs ranged distance...
-        hints.AddForbiddenZone(new SDInvertedRect(Module.PrimaryActor.Position, assignedDirection, 15f, -5f, 1f), _spreadStack.Activation);
+        // Japanese parties: healers and ranged bait 10-11 y out (24 kills: R1 9.7, R2 10.8, H1 10.4, H2 11.0; melee and tanks 5.5-7.0).
+        // The stock lane starts 5 y out and the mover stops at its near end
+        var far = _config.JapaneseOverrides && assignment is PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.H2 or PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.R2;
+        hints.AddForbiddenZone(new SDInvertedRect(Module.PrimaryActor.Position, assignedDirection, far ? 12f : 15f, far ? -10f : -5f, 1f), _spreadStack.Activation);
     }
 }
 
@@ -141,7 +143,8 @@ sealed class P1CyclonicBreakAIDodgeSpreadStack(BossModule module) : BossComponen
         var dodgeCCW = _spreadStack.Stacks.Count > 0 ? _config.P1CyclonicBreakStackSupportsCCW == isSupport : isSupport ? _config.P1CyclonicBreakSpreadSupportsCCW : _config.P1CyclonicBreakSpreadDDCCW;
         var assignedDirection = (180f - 45f * clockspot).Degrees();
         var safeAngles = _forbiddenDirections.NextAllowed(assignedDirection, dodgeCCW);
-        var (rangeMin, rangeMax) = _spreadStack.Stacks.Count > 0 ? (4, 10) : assignment is PartyRolesConfig.Assignment.MT or PartyRolesConfig.Assignment.OT or PartyRolesConfig.Assignment.M1 or PartyRolesConfig.Assignment.M2 ? (3, 6) : (7, 15);
+        // spread, healers and ranged: Japanese players stand 13-14 y out (24 kills). At the stock 7 y two neighbouring clock spots are 5.4 y apart
+        var (rangeMin, rangeMax) = _spreadStack.Stacks.Count > 0 ? (4f, 10f) : assignment is PartyRolesConfig.Assignment.MT or PartyRolesConfig.Assignment.OT or PartyRolesConfig.Assignment.M1 or PartyRolesConfig.Assignment.M2 ? (3f, 6f) : _config.JapaneseOverrides ? (12.5f, 15f) : (7f, 15f);
 
         hints.AddForbiddenZone(new SDInvertedDonutSector(_forbiddenDirections.Center, rangeMin, rangeMax, (safeAngles.min + safeAngles.max) * 0.5f, (safeAngles.max - safeAngles.min) * 0.5f), _spreadStack.Activation);
 
