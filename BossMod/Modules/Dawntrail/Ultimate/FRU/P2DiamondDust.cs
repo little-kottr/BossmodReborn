@@ -524,6 +524,10 @@ sealed class P2TwinStillnessSilence(BossModule module) : Components.GenericAOEs(
     // landed). The slide covers about max(6 t, 21 t - 0.6) yalms in t seconds. Started early only if the point reached 0.15 s after the first hit is still
     // outside the first hit and 3 yalms from the boss.
     private const float MaxEarlyLead = 0.3f;
+    // The first slide, with automatic movement on: not before the cast bar is up, and this long after it appears. His party (12-14, 12-15) starts it 0.8-1.6 s
+    // after the bar, median about 1.1 s; a 32-yalm slide takes about 1.5 s of the 3.5 s cast.
+    private const double FirstSlideDelay = 1.1d;
+    private DateTime _castStartAt;
     private static float SlideDistanceAfter(float t) => MathF.Max(6f * t, 21f * t - 0.6f);
 
     private bool EarlyStartSafe(WPos from, WDir unit, float untilHit)
@@ -628,6 +632,9 @@ sealed class P2TwinStillnessSilence(BossModule module) : Components.GenericAOEs(
                 if (!early)
                     return;
             }
+            var autoOn = AI.AIManager.Instance?.Beh != null || Autorotation.MiscAI.NormalMovement.Instance != null;
+            if (autoOn && !early && NumCasts == 0 && (AOEs.Count == 0 || WorldState.CurrentTime < _castStartAt.AddSeconds(FirstSlideDelay)))
+                return; // too early for a person to know which way to slide
 
             var zoneList = new ArcList(actor.Position, SlideDistance);
             zoneList.ForbidInverseCircle(Arena.Center, Arena.Bounds.Radius);
@@ -699,6 +706,13 @@ sealed class P2TwinStillnessSilence(BossModule module) : Components.GenericAOEs(
                 else if (slideTo != null)
                 {
                     hints.AddForbiddenZone(new SDInvertedCircle(slideTo.Value, 1f), DateTime.MaxValue);
+                    if (autoOn && NumCasts == 0 && AOEs.Count == 2)
+                    {
+                        // first slide: the wait above is the reaction time, so it starts now instead of after the mover's own delay as well
+                        _pushOff[slot] = slideTo.Value - actor.Position;
+                        _pushUntil[slot] = WorldState.FutureTime(0.3d);
+                        hints.ForcedMovement = _pushOff[slot].ToVec3();
+                    }
                     if (NumCasts == 1 && AOEs.Count == 1 && _firstDoneAt != default && WorldState.CurrentTime >= _firstDoneAt.AddSeconds(SecondSlideDelay)
                         && (AI.AIManager.Instance?.Beh != null || Autorotation.MiscAI.NormalMovement.Instance != null)) // only when automatic movement is on
                     {
@@ -727,6 +741,7 @@ sealed class P2TwinStillnessSilence(BossModule module) : Components.GenericAOEs(
         };
         if (shape1 != null && shape2 != null)
         {
+            _castStartAt = WorldState.CurrentTime;
             AOEs.Add(new(shape1, spell.LocXZ, spell.Rotation + off1, Module.CastFinishAt(spell)));
             AOEs.Add(new(shape2, spell.LocXZ, spell.Rotation + off2, Module.CastFinishAt(spell, 2.1d)));
         }
