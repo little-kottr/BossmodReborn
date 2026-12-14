@@ -6,6 +6,10 @@ namespace BossMod;
 public sealed class SDPrecisePosition : ShapeDistance
 {
     private readonly float originX, originZ, dirX, dirZ, normalX, normalZ, cellSize;
+    // Half-width of the allowed square. One cell was not enough for a spot on a corner of the pathfinding grid (any cardinal spot at a whole or half yalm from
+    // the arena middle): each of the four cells around it then has its centre only half a cell inside, which the pathfinder does not accept, and there was no
+    // destination at all. With 1.5 cells those four cells (or the single cell around a cell centre) stay allowed.
+    private readonly float half;
 
     public SDPrecisePosition(WPos Origin, WDir Direction, float CellSize, WPos Starting, float Tolerance = default)
     {
@@ -13,6 +17,7 @@ public sealed class SDPrecisePosition : ShapeDistance
         var starting = Starting;
         var origin = Origin;
         cellSize = CellSize;
+        half = 1.5f * CellSize;
         var dir = Direction;
         var tolerance = Tolerance;
         var delta = starting - origin;
@@ -54,10 +59,10 @@ public sealed class SDPrecisePosition : ShapeDistance
         var distParr = px * dirX + pz * dirZ;
         var distOrtho = px * normalX + pz * normalZ;
 
-        var distFront = distParr - cellSize;
-        var distBack = -distParr - cellSize;
-        var distLeft = distOrtho - cellSize;
-        var distRight = -distOrtho - cellSize;
+        var distFront = distParr - half;
+        var distBack = -distParr - half;
+        var distLeft = distOrtho - half;
+        var distRight = -distOrtho - half;
 
         var maxParr = distFront > distBack ? distFront : distBack;
         var maxOrtho = distLeft > distRight ? distLeft : distRight;
@@ -75,12 +80,12 @@ public sealed class SDPrecisePosition : ShapeDistance
 
         var parr = px * dirX + pz * dirZ;
 
-        if (parr > cellSize || parr < -cellSize)
+        if (parr > half || parr < -half)
         {
             return true;
         }
         var ortho = px * normalX + pz * normalZ;
-        return ortho > cellSize || ortho < -cellSize;
+        return ortho > half || ortho < -half;
     }
 
     // always true since it is a tiny rect
