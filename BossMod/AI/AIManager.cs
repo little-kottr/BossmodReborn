@@ -27,12 +27,17 @@ sealed class AIManager : IDisposable
         ("followmodule on/off", "Sets following during boss fights on or off. On also turns on following in combat."),
         ("followoutofcombat", "Toggles following out of combat."),
         ("followoutofcombat on/off", "Sets following out of combat on or off."),
+        ("followportals", "Toggles following the followed party member through portals."),
+        ("followportals on/off", "Sets following through portals on or off."),
         ("followtarget", "Toggles following your target."),
         ("followtarget on/off", "Sets following your target on or off."),
         ("targetmaster", "Toggles focus targeting the followed party member."),
         ("positional X", "Sets the positional: any, flank, rear or front."),
         ("maxdistancetarget X", "Sets the distance to target in yalms. (default = 2.6)"),
         ("maxdistanceslot X", "Sets the follow distance in yalms. (default = 1)"),
+        ("bossstance follow/south/behind", "Sets where to idle in boss fights while following someone: keep following, south of the boss, or behind the boss away from the tank. (default = south)"),
+        ("bossstancedistance X", "Sets how far from the boss the boss-fight idle spot may be, in yalms. (default = 8)"),
+        ("behindbossrange X", "Sets how close to the tank to stay when idling behind the boss, in yalms. (default = 13)"),
         ("mindistance X", "Sets the minimum distance to target in yalms. (default = 0)"),
         ("prefdistance X", "Sets the extra distance from danger zones in yalms. (default = 0)"),
         ("movedelay X", "Sets the reaction delay in seconds. (default = 0)"),
@@ -96,7 +101,17 @@ sealed class AIManager : IDisposable
 
         var player = WorldState.Party.Player();
         var master = WorldState.Party[MasterSlot];
-        if (player != null && master != null && !WorldState.Party.Members[PartyState.PlayerSlot].InCutscene)
+        var inCutscene = WorldState.Party.Members[PartyState.PlayerSlot].InCutscene;
+        if (player != null && !inCutscene)
+        {
+            Beh.TrackPortalUse(player, master);
+            if (master == null && Beh.PursuingPortal)
+            {
+                master = player; // the followed party member is out of sight: walk to the portal they used with no one to follow
+            }
+        }
+
+        if (player != null && master != null && !inCutscene)
         {
             _ = Beh.Execute(player, master);
         }
@@ -216,6 +231,11 @@ sealed class AIManager : IDisposable
                 ToggleFollowOutOfCombat(messageData);
                 configModified = cfgFollowOOC != _config.FollowOutOfCombat;
                 break;
+            case "FOLLOWPORTALS":
+                var cfgFollowPortals = _config.FollowThroughPortals;
+                ToggleFollowPortals(messageData);
+                configModified = cfgFollowPortals != _config.FollowThroughPortals;
+                break;
             case "FOLLOWCOMBAT":
                 var cfgFollowIC = _config.FollowDuringCombat;
                 ToggleFollowCombat(messageData);
@@ -256,6 +276,21 @@ sealed class AIManager : IDisposable
                 var cfgMDS = _config.MaxDistanceToSlot;
                 HandleMaxDistanceSlotCommand(messageData);
                 configModified = cfgMDS != _config.MaxDistanceToSlot;
+                break;
+            case "BOSSSTANCE":
+                var cfgBossStance = _config.BossFightStance;
+                HandleBossStanceCommand(messageData);
+                configModified = cfgBossStance != _config.BossFightStance;
+                break;
+            case "BOSSSTANCEDISTANCE":
+                var cfgBossStanceDistance = _config.BossFightDistance;
+                HandleBossStanceValueCommand(messageData, ref _config.BossFightDistance, "Boss fight idle distance");
+                configModified = cfgBossStanceDistance != _config.BossFightDistance;
+                break;
+            case "BEHINDBOSSRANGE":
+                var cfgBehindBossRange = _config.BossFightTankRange;
+                HandleBossStanceValueCommand(messageData, ref _config.BossFightTankRange, "Range to the tank behind the boss");
+                configModified = cfgBehindBossRange != _config.BossFightTankRange;
                 break;
             case "MINDISTANCE":
                 var cfgMinDT = _config.MinDistance;
@@ -537,6 +572,36 @@ sealed class AIManager : IDisposable
         }
     }
 
+    private void ToggleFollowPortals(string[] messageData)
+    {
+        if (messageData.Length == 1)
+        {
+            _config.FollowThroughPortals = !_config.FollowThroughPortals;
+        }
+        else
+        {
+            switch (messageData[1].ToUpperInvariant())
+            {
+                case "ON":
+                    _config.FollowThroughPortals = true;
+                    break;
+                case "OFF":
+                    _config.FollowThroughPortals = false;
+                    break;
+                default:
+                    if (_config.EchoToChat)
+                    {
+                        Service.ChatGui.Print($"[BMRAI] Unknown follow portals command: {messageData[1]}");
+                    }
+                    return;
+            }
+        }
+        if (_config.EchoToChat)
+        {
+            Service.ChatGui.Print($"[BMRAI] Following through portals is now {(_config.FollowThroughPortals ? "enabled" : "disabled")}");
+        }
+    }
+
     private void ToggleFollowOutOfCombat(string[] messageData)
     {
         if (messageData.Length == 1)
@@ -760,6 +825,75 @@ sealed class AIManager : IDisposable
         if (_config.EchoToChat)
         {
             Service.ChatGui.Print($"[BMRAI] Max distance to target set to {distance.ToString(System.Globalization.CultureInfo.InvariantCulture)}y");
+        }
+    }
+
+    private void HandleBossStanceCommand(string[] messageData)
+    {
+        if (messageData.Length < 2)
+        {
+            if (_config.EchoToChat)
+            {
+                Service.ChatGui.Print("[BMRAI] Missing boss stance: follow, south or behind.");
+            }
+            return;
+        }
+
+        switch (messageData[1].ToUpperInvariant())
+        {
+            case "FOLLOW":
+                _config.BossFightStance = AIBossFightStance.Follow;
+                break;
+            case "SOUTH":
+                _config.BossFightStance = AIBossFightStance.South;
+                break;
+            case "BEHIND":
+            case "BEHINDBOSS":
+                _config.BossFightStance = AIBossFightStance.BehindBoss;
+                break;
+            default:
+                if (_config.EchoToChat)
+                {
+                    Service.ChatGui.Print($"[BMRAI] Unknown boss stance: {messageData[1]}");
+                }
+                return;
+        }
+        if (_config.EchoToChat)
+        {
+            var name = _config.BossFightStance switch
+            {
+                AIBossFightStance.South => "south of the boss",
+                AIBossFightStance.BehindBoss => "behind the boss, away from the tank",
+                _ => "keep following"
+            };
+            Service.ChatGui.Print($"[BMRAI] Boss fight stance is now: {name}");
+        }
+    }
+
+    private void HandleBossStanceValueCommand(string[] messageData, ref float value, string label)
+    {
+        if (messageData.Length < 2)
+        {
+            if (_config.EchoToChat)
+            {
+                Service.ChatGui.Print("[BMRAI] Missing distance value.");
+            }
+            return;
+        }
+
+        if (!float.TryParse(messageData[1].Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var distance) || distance < 0f)
+        {
+            if (_config.EchoToChat)
+            {
+                Service.ChatGui.Print("[BMRAI] Invalid distance value.");
+            }
+            return;
+        }
+
+        value = distance;
+        if (_config.EchoToChat)
+        {
+            Service.ChatGui.Print($"[BMRAI] {label} set to {distance.ToString(System.Globalization.CultureInfo.InvariantCulture)}y");
         }
     }
 

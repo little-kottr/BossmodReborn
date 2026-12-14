@@ -23,6 +23,19 @@ sealed class AIBehaviour(AIController ctrl, RotationModuleManager autorot, Prese
     private NavigationDecision _naviDecision;
     private bool _afkMode;
     private bool _followMaster; // if true, our navigation target is master rather than primary target - this happens e.g. in outdoor or in dungeons during gathering trash
+    // following through portals: where the followed party member was last seen, and where and until when to look for the thing they used
+    private const float PortalJumpSq = 20f * 20f; // further than anyone moves between two updates, so a jump this size is a teleport
+    private const float PortalNearSq = 30f * 30f; // the followed party member has to have been this close when they left
+    private const float PortalReunitedSq = 20f * 20f;
+    private const float PortalSearchSq = 8f * 8f;
+    private const uint DutyExitOID = 0x1E850B; // the 'Exit' object of a duty, never to be used by accident
+    private WPos _lastMasterPos;
+    private bool _lastMasterKnown;
+    private WPos _lastPlayerPos;
+    private ushort _portalZone;
+    private WPos _portalOrigin;
+    private DateTime _portalUntil; // default while not looking for a portal
+    public bool PursuingPortal => _portalUntil != default;
     private WPos _masterPrevPos;
     private WPos _masterMovementStart;
     private DateTime _masterLastMoved;
@@ -311,6 +324,17 @@ sealed class AIBehaviour(AIController ctrl, RotationModuleManager autorot, Prese
         }
 
         _followMaster = interactTarget == null && (_config.FollowDuringCombat || !master.InCombat || (_masterPrevPos - _masterMovementStart).LengthSq() > 100f) && (_config.FollowDuringActiveBossModule || autorot.Bossmods.ActiveModule?.StateMachine.ActiveState == null) && (_config.FollowOutOfCombat || master.InCombat);
+
+        // boss-fight stance for a follower (e.g. a healer that follows the tank): instead of following, idle near the boss
+        Actor? stanceBoss = null;
+        var bossModule = autorot.Bossmods.ActiveModule;
+        if (_config.BossFightStance != AIBossFightStance.Follow && master != player && interactTarget == null && bossModule?.StateMachine.ActiveState != null
+            && bossModule.PrimaryActor is { IsDeadOrDestroyed: false, IsTargetable: true, IsAlly: false } primary)
+        {
+            stanceBoss = primary;
+            _followMaster = false;
+        }
+
         if (forceDestination != null && forceDestination != master)
         {
             hints.GoalZones.Add(AIHints.GoalProximity(forceDestination, 5f, 100f));
@@ -354,7 +378,87 @@ sealed class AIBehaviour(AIController ctrl, RotationModuleManager autorot, Prese
             autorot.Hints.GoalZones.Add(AIHints.GoalSingleTarget(targeting.Target.Actor, targeting.PreferredPosition, targeting.PreferredRange));
         }
 
+        if (stanceBoss != null)
+        {
+            if (_config.BossFightStance == AIBossFightStance.South)
+            {
+                AddSouthOfBossGoal(hints, stanceBoss);
+            }
+            else
+            {
+                AddBehindBossGoals(hints, player, master, stanceBoss);
+            }
+        }
+
         return await Task.Run(() => NavigationDecision.Build(_naviCtx, WorldState.CurrentTime, autorot.Hints, player, autorot.Bossmods.WorldState.Client.MoveSpeed, _config.PreferredDistance)).ConfigureAwait(false);
+    }
+
+    // The boss-fight idle spots are weak on purpose: every weight is below 1, so any goal zone from a boss module or a rotation outweighs them
+    // and they only decide where to stand when nothing else has an opinion.
+
+    // south side of the boss, within the configured distance of its hitbox
+    private static void AddSouthOfBossGoal(AIHints hints, Actor boss)
+    {
+        var bossPos = boss.Position;
+        var outer = boss.HitboxRadius + _config.BossFightDistance;
+        var outerSq = outer * outer;
+        var ring = boss.HitboxRadius + Math.Max(0f, _config.BossFightDistance - 4f);
+        var ringSq = ring * ring;
+        hints.GoalZones.Add(p =>
+        {
+            var offset = p - bossPos;
+            var distSq = offset.LengthSq();
+            if (distSq > outerSq || distSq < 0.01f)
+            {
+                return 0f;
+            }
+
+            var south = offset.Z / MathF.Sqrt(distSq); // +Z is south
+            if (south <= 0f)
+            {
+                return 0f;
+            }
+
+            // within 45 degrees of due south and in the outer part of the allowed distance is best, the rest of the south side is acceptable
+            return south > 0.7071f && distSq >= ringSq ? 0.5f : 0.25f;
+        });
+    }
+
+    // far side of the boss from whoever it is attacking: within range of that player first, then the distance band, then the side
+    private void AddBehindBossGoals(AIHints hints, Actor player, Actor master, Actor boss)
+    {
+        var tank = WorldState.Actors.Find(boss.TargetID);
+        if (tank == null || tank == player || !tank.IsAlly || tank.IsDead)
+        {
+            tank = master;
+        }
+
+        var bossPos = boss.Position;
+        var outer = boss.HitboxRadius + _config.BossFightDistance;
+        var inner = boss.HitboxRadius + Math.Max(0f, _config.BossFightDistance - 4f);
+        hints.GoalZones.Add(AIHints.GoalSingleTarget(tank, _config.BossFightTankRange, 0.4f));
+        hints.GoalZones.Add(AIHints.GoalDonut(bossPos, inner, outer, 0.1f));
+
+        var away = bossPos - tank.Position;
+        var awayLen = away.Length();
+        if (awayLen < 0.5f)
+        {
+            return; // the tank stands inside the boss, so no side counts as behind
+        }
+
+        var awayDir = away / awayLen;
+        hints.GoalZones.Add(p =>
+        {
+            var offset = p - bossPos;
+            var dist = offset.Length();
+            if (dist < 0.1f)
+            {
+                return 0f;
+            }
+
+            var cos = awayDir.Dot(offset) / dist;
+            return cos > 0.7071f ? 0.2f : cos > 0f ? 0.1f : 0f; // within 45 degrees of straight behind, else anywhere on the far half
+        });
     }
 
     private async Task<NavigationDecision> BuildPositionalDecision(Actor player, Actor? target)
@@ -428,6 +532,89 @@ sealed class AIBehaviour(AIController ctrl, RotationModuleManager autorot, Prese
             _masterPrevPos = _masterMovementStart = master.Position;
             _masterLastMoved = WorldState.CurrentTime.AddSeconds(-1d);
         }
+    }
+
+    // Called every update, also while the followed party member is out of sight.
+    // When they jump away or vanish out of combat, the nearest usable object next to where they were is very likely what took them
+    // (a dungeon portal, a lift, a shortcut). Mark it for use: navigation walks to it and the plugin interacts once in range.
+    public void TrackPortalUse(Actor player, Actor? master)
+    {
+        var now = WorldState.CurrentTime;
+        var playerPos = player.Position;
+        var zone = WorldState.CurrentZone;
+        var playerJumped = zone != _portalZone || (playerPos - _lastPlayerPos).LengthSq() > PortalJumpSq;
+        var masterWasNear = (_lastMasterPos - _lastPlayerPos).LengthSq() < PortalNearSq;
+        _lastPlayerPos = playerPos;
+        if (zone != _portalZone)
+        {
+            _portalZone = zone;
+            _lastMasterKnown = false;
+        }
+
+        if (!_config.FollowThroughPortals || master == player || _config.ForbidMovement || _config.MovementMode != AIMovementMode.Full)
+        {
+            _portalUntil = default;
+            _lastMasterKnown = false;
+            return;
+        }
+
+        if (master != null)
+        {
+            var pos = master.Position;
+            if (_lastMasterKnown && masterWasNear && !player.InCombat && !master.InCombat
+                && (pos - _lastMasterPos).LengthSq() > PortalJumpSq && (pos - playerPos).LengthSq() > PortalJumpSq)
+            {
+                _portalOrigin = _lastMasterPos;
+                _portalUntil = now.AddSeconds(20d);
+            }
+            _lastMasterPos = pos;
+            _lastMasterKnown = true;
+        }
+        else if (_lastMasterKnown)
+        {
+            _lastMasterKnown = false;
+            if (masterWasNear && !player.InCombat)
+            {
+                _portalOrigin = _lastMasterPos;
+                _portalUntil = now.AddSeconds(20d);
+            }
+        }
+
+        if (_portalUntil == default)
+        {
+            return;
+        }
+
+        var reunited = master != null && (master.Position - playerPos).LengthSq() < PortalReunitedSq;
+        if (now > _portalUntil || playerJumped || player.InCombat || reunited)
+        {
+            _portalUntil = default;
+            return;
+        }
+
+        var hints = autorot.Hints;
+        if (hints.InteractWithTarget != null)
+        {
+            return; // a module already wants something used
+        }
+
+        Actor? best = null;
+        var bestDistSq = PortalSearchSq;
+        foreach (var a in WorldState.Actors)
+        {
+            if (a.Type != ActorType.EventObj || !a.IsTargetable || a.IsDestroyed || a.OID == DutyExitOID)
+            {
+                continue;
+            }
+
+            var distSq = (a.Position - _portalOrigin).LengthSq();
+            if (distSq < bestDistSq)
+            {
+                bestDistSq = distSq;
+                best = a;
+            }
+        }
+        hints.InteractWithTarget = best;
     }
 
     private bool TrackMasterMovement(Actor master)

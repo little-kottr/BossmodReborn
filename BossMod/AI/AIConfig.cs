@@ -8,6 +8,16 @@ public enum AIMovementMode
     PositionalOnly
 }
 
+public enum AIBossFightStance
+{
+    [PropertyDisplay("Keep following")]
+    Follow,
+    [PropertyDisplay("South of the boss")]
+    South,
+    [PropertyDisplay("Behind the boss, away from the tank")]
+    BehindBoss
+}
+
 [ConfigDisplay(Name = "Automovement", Order = 7)]
 sealed class AIConfig : ConfigNode
 {
@@ -36,6 +46,24 @@ sealed class AIConfig : ConfigNode
     [PropertyDisplay("Follow distance", tooltip: "How close to stay to the followed party member.")]
     [PropertySlider(0f, 30f, Speed = 0.1f)]
     public float MaxDistanceToSlot = 1f;
+
+    [PropertyDisplay("In boss fights", tooltip: "Where to idle while a boss module is running and you follow another party member. The two spots are weak preferences: mechanics, positionals and anything else that wants you elsewhere win.\nKeep following: stay with the followed party member.\nSouth of the boss: the south side of the boss.\nBehind the boss, away from the tank: the far side of the boss from whoever it is attacking, within range of them.")]
+    [PropertyRadio]
+    public AIBossFightStance BossFightStance = AIBossFightStance.South;
+
+    [PropertyDisplay("In boss fights: distance from the boss", tooltip: "How far from the edge of the boss's hitbox the idle spot may be.")]
+    [PropertySlider(0f, 25f, Speed = 0.1f)]
+    public float BossFightDistance = 8f;
+
+    [PropertyDisplay("Behind the boss: stay within this range of the tank", tooltip: "Staying this close to whoever the boss is attacking matters more than being straight behind. Around a large boss that puts you further round to the side.")]
+    [PropertySlider(5f, 30f, Speed = 0.1f)]
+    public float BossFightTankRange = 13f;
+
+    [PropertyDisplay("Follow through portals", tooltip: "When the followed party member jumps far away or vanishes out of combat, walk to the nearest usable object next to where they were and use it. Gets a follower through dungeon portals, lifts and shortcuts. The duty exit is never used.")]
+    public bool FollowThroughPortals = true;
+
+    [PropertyDisplay("Follow through portals: answer the confirmation", tooltip: "If the portal asks whether to use it, answer yes. Only a prompt that opens within a few seconds of this character's own use of the portal is answered.", depends: nameof(FollowThroughPortals))]
+    public bool FollowThroughPortalsConfirm = true;
 
     [PropertyDisplay("Focus target the followed party member")]
     public bool FocusTargetMaster = false;

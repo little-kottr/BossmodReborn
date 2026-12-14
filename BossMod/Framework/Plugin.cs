@@ -43,6 +43,8 @@ public sealed class Plugin : IAsyncDalamudPlugin
     private TimeSpan _prevUpdateTime;
     private DateTime _throttleJump;
     private DateTime _throttleInteract;
+    private DateTime _portalConfirmUntil; // a yes/no prompt opening before this time belongs to a portal the follower just used
+    private DateTime _portalPromptSeen;
     private DateTime _throttleFateSync;
     private DateTime _throttleLeaveDuty;
     private WorldOverlayNode? _worldOverlayNode;
@@ -409,8 +411,13 @@ public sealed class Plugin : IAsyncDalamudPlugin
                 {
                     FFXIVClientStructs.FFXIV.Client.Game.Control.TargetSystem.Instance()->InteractWithObject(GetActorObject(_hints.InteractWithTarget), false);
                     _throttleInteract = _ws.FutureTime(1.1d);
+                    if (AI.AIManager.Instance?.Beh?.PursuingPortal == true)
+                    {
+                        _portalConfirmUntil = _ws.FutureTime(5d);
+                    }
                 }
             }
+            ConfirmPortalPrompt();
         }
 
         if (_ws.Party.Player()?.CastInfo != null)
@@ -455,6 +462,44 @@ public sealed class Plugin : IAsyncDalamudPlugin
                 *targetPtr = obj;
             }
         }
+    }
+
+    // A portal used while following someone through it may ask "use this?". Answer yes, but only for a prompt that opens
+    // right after this character's own use of the portal, and after a short pause instead of on the same frame.
+    private unsafe void ConfirmPortalPrompt()
+    {
+        if (_ws.CurrentTime > _portalConfirmUntil)
+        {
+            _portalPromptSeen = default;
+            return;
+        }
+
+        var unitManager = FFXIVClientStructs.FFXIV.Client.UI.RaptureAtkUnitManager.Instance();
+        var addon = unitManager != null ? unitManager->GetAddonByName("SelectYesno") : null;
+        if (addon == null || !addon->IsVisible || !Service.Config.Get<AI.AIConfig>().FollowThroughPortalsConfirm)
+        {
+            _portalPromptSeen = default;
+            return;
+        }
+
+        if (_portalPromptSeen == default)
+        {
+            _portalPromptSeen = _ws.CurrentTime;
+            _portalConfirmUntil = _ws.FutureTime(5d); // the prompt is up: keep the window open until it is answered
+            _throttleInteract = _ws.FutureTime(3d);   // and don't use the portal again underneath it
+            return;
+        }
+
+        if ((_ws.CurrentTime - _portalPromptSeen).TotalSeconds < 0.6d)
+        {
+            return;
+        }
+
+        var yes = new FFXIVClientStructs.FFXIV.Component.GUI.AtkValue { Type = FFXIVClientStructs.FFXIV.Component.GUI.AtkValueType.Int, Int = 0 };
+        addon->FireCallback(1, &yes, true);
+        Service.Log("[ExecHints] Answered yes to a portal prompt");
+        _portalConfirmUntil = default;
+        _portalPromptSeen = default;
     }
 
     private unsafe bool CheckInteractRange(Actor? player, Actor? target)
