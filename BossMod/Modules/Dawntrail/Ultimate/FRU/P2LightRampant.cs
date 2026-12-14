@@ -29,6 +29,64 @@ sealed class P2LightRampant(BossModule module) : BossComponent(module)
     }
 }
 
+// Japanese parties stand in a ring before the chains appear: tanks and healers on the north side (H1 H2 MT ST from west to east) and DPS on the
+// south side (D1 D2 D3 D4 from west to east). 24 kills: the chains appear 5.8 s after the cast starts, every role is within 2.5 yalms of its spot
+// in 22 to 24 kills and is there a median 1.0-1.7 s into the cast. The spots are the medians; movement starts 1 s into the cast.
+sealed class P2LightRampantLineUpJP(BossModule module) : BossComponent(module)
+{
+    private readonly FRUConfig _config = Service.Config.Get<FRUConfig>();
+    private DateTime _from;
+    private bool _scanned;
+    private bool _done;
+
+    // MT, OT, H1, H2, M1, M2, R1, R2
+    private static readonly WDir[] _spots = [new(3f, -6.8f), new(6.5f, -3.1f), new(-6.1f, -2.8f), new(-2.6f, -6.3f), new(-6.8f, 3f), new(-2.5f, 6.8f), new(3f, 7.2f), new(7.2f, 3.2f)];
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action.ID == (uint)AID.LightRampant)
+            _from = Module.CastFinishAt(spell, -4d);
+    }
+
+    public override void OnTethered(Actor source, in ActorTetherInfo tether)
+    {
+        if (tether.ID is (uint)TetherID.LightRampantChains or (uint)TetherID.LightRampantCurse)
+            _done = true;
+    }
+
+    public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
+    {
+        if (iconID == (uint)IconID.LuminousHammer)
+            _done = true;
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (_done || !_config.JapaneseOverrides)
+            return;
+        if (!_scanned)
+        {
+            // the component starts with the cast, so the cast may already be under way
+            _scanned = true;
+            if (_from == default)
+            {
+                foreach (var a in WorldState.Actors)
+                {
+                    if (a.CastInfo is { } ci && ci.Action.ID == (uint)AID.LightRampant)
+                    {
+                        _from = Module.CastFinishAt(ci, -4d);
+                        break;
+                    }
+                }
+            }
+        }
+        var role = (int)assignment;
+        if (_from == default || WorldState.CurrentTime < _from || role < 0 || role >= _spots.Length)
+            return;
+        hints.AddForbiddenZone(new SDInvertedCircle(Arena.Center + _spots[role], 1f), DateTime.MaxValue);
+    }
+}
+
 sealed class P2LuminousHammer(BossModule module) : Components.BaitAwayIcon(module, 6f, (uint)IconID.LuminousHammer, (uint)AID.LuminousHammer, 7.1f)
 {
     public readonly int[] BaitsPerPlayer = new int[PartyState.MaxPartySize];

@@ -324,12 +324,14 @@ sealed class FRUStates : StateMachineBuilder
     private void P2LightRampant(uint id, float delay)
     {
         ActorCast(id, _module.BossP2, AID.LightRampant, delay, 5f, true, "Raidwide (light rampant)")
+            .ActivateOnEnter<P2LightRampantLineUpJP>()
             .SetHint(StateMachine.StateHint.Raidwide);
         ActorTargetable(id + 0x10u, _module.BossP2, false, 3.1f, "Boss disappears")
             .ActivateOnEnter<P2LightRampant>()
             .ActivateOnEnter<P2LuminousHammer>()
             .ActivateOnEnter<P2BrightHunger1>()
             .ActivateOnEnter<P2LightRampantAITowers>()
+            .DeactivateOnExit<P2LightRampantLineUpJP>()
             .SetHint(StateMachine.StateHint.DowntimeStart);
         ComponentCondition<P2LuminousHammer>(id + 0x20u, 4.8f, static comp => comp.NumCasts > 0, "Puddle bait");
         ComponentCondition<P2BrightHunger1>(id + 0x30u, 3.3f, static comp => comp.NumCasts > 0, "Towers")
