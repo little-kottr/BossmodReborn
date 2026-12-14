@@ -520,6 +520,24 @@ sealed class P2TwinStillnessSilence(BossModule module) : Components.GenericAOEs(
     // The second hit follows the first by 2.1 s and a 32-yalm slide takes about 1.2 s. It is known from the cast name, so the second slide
     // starts this long after the first hit has landed instead of waiting out a reaction delay (seen live: 0.5-0.8 s, arriving as the second hit landed).
     private const double SecondSlideDelay = 0.12d;
+    // Fast players start the second slide before the first hit lands (a tank in his party on 12-14: 0.26-0.43 s before, 4.9-8.5 yalms into the slide when it
+    // landed). The slide covers about max(6 t, 21 t - 0.6) yalms in t seconds. Started early only if the point reached 0.15 s after the first hit is still
+    // outside the first hit and 3 yalms from the boss.
+    private const float MaxEarlyLead = 0.3f;
+    private static float SlideDistanceAfter(float t) => MathF.Max(6f * t, 21f * t - 0.6f);
+
+    private bool EarlyStartSafe(WPos from, WDir unit, float untilHit)
+    {
+        ref var first = ref AOEs.Ref(0);
+        var d = SlideDistanceAfter(untilHit + 0.15f);
+        for (var k = 1; k <= 4; ++k)
+        {
+            var p = from + unit * (d * k / 4f);
+            if (first.Check(p) || (p - first.Origin).LengthSq() < 9f)
+                return false;
+        }
+        return true;
+    }
     private DateTime _firstDoneAt;
     private readonly DateTime[] _pushUntil = new DateTime[PartyState.MaxPartySize];
     private readonly WDir[] _pushOff = new WDir[PartyState.MaxPartySize];
@@ -601,8 +619,15 @@ sealed class P2TwinStillnessSilence(BossModule module) : Components.GenericAOEs(
             // at this point, we have thin ice, so we can either stay or move fixed distance
             var sourceOffset = _source.Position - Arena.Center;
             var needToMove = AOEs.Count > 0 ? AOEs[0].Check(actor.Position) : NumCasts == 0 && sourceOffset.Dot(actor.Position - Arena.Center) > 0;
+            var early = false;
             if (!needToMove)
-                return;
+            {
+                // safe from the hit that comes first, but the one after it needs a slide: with automatic movement on it may start just before the first lands
+                early = AOEs.Count == 2 && NumCasts == 0 && AOEs[1].Check(actor.Position)
+                    && (AI.AIManager.Instance?.Beh != null || Autorotation.MiscAI.NormalMovement.Instance != null);
+                if (!early)
+                    return;
+            }
 
             var zoneList = new ArcList(actor.Position, SlideDistance);
             zoneList.ForbidInverseCircle(Arena.Center, Arena.Bounds.Radius);
@@ -645,7 +670,7 @@ sealed class P2TwinStillnessSilence(BossModule module) : Components.GenericAOEs(
             else
             {
                 // dodge next aoe
-                ref var nextAOE = ref AOEs.Ref(0);
+                ref var nextAOE = ref AOEs.Ref(early ? 1 : 0);
                 zoneList.ForbidInfiniteCone(nextAOE.Origin, nextAOE.Rotation, ((AOEShapeCone)nextAOE.Shape).HalfAngle);
 
                 // prefer to return to the starting spot, for more natural preposition for next mechanic
@@ -660,7 +685,18 @@ sealed class P2TwinStillnessSilence(BossModule module) : Components.GenericAOEs(
                     slideTo = actor.Position + SlideDistance * dir.ToDirection();
                 }
                 // else: no good direction can be found, wait for a bit, maybe voidzone will disappear
-                if (slideTo != null)
+                if (slideTo != null && early)
+                {
+                    var off = slideTo.Value - actor.Position;
+                    var untilHit = (float)(AOEs[0].Activation - WorldState.CurrentTime).TotalSeconds;
+                    if (off.LengthSq() > 1f && untilHit > 0f && untilHit <= MaxEarlyLead && EarlyStartSafe(actor.Position, off.Normalized(), untilHit))
+                    {
+                        _pushOff[slot] = off;
+                        _pushUntil[slot] = WorldState.FutureTime(0.3d);
+                        hints.ForcedMovement = off.ToVec3();
+                    }
+                }
+                else if (slideTo != null)
                 {
                     hints.AddForbiddenZone(new SDInvertedCircle(slideTo.Value, 1f), DateTime.MaxValue);
                     if (NumCasts == 1 && AOEs.Count == 1 && _firstDoneAt != default && WorldState.CurrentTime >= _firstDoneAt.AddSeconds(SecondSlideDelay)
