@@ -139,7 +139,9 @@ sealed class VoidalTurbulanceCone(BossModule module) : Components.BaitAwayIcon(m
         return enemies[0];
     }
 }
-sealed class DemonEye(BossModule module) : Components.CastGaze(module, (uint)AID.DemonEyeCastbar);
+// The add's own cast bar (DemonEyeCastbar, 4.0 s) ends about 1.1 s before the gaze lands; the helper's cast (DemonEyeGaze, 5.0 s) is the gaze itself.
+// Measured on 12-14: cast bar event 3.97 s after it appears, gaze 5.10 s. Timed by the cast bar, the character turned back before the gaze had landed.
+sealed class DemonEye(BossModule module) : Components.CastGaze(module, (uint)AID.DemonEyeGaze);
 
 sealed class DrainTouch(BossModule module) : Components.CastInterruptHint(module, (uint)AID.DrainTouch);
 
