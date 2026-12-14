@@ -39,6 +39,8 @@ public sealed class EmbeddedEngine : IDisposable
     public WPos? RoleSpot { get; private set; }    // the spot a mechanic gives this slot right now, wherever the player stands
     public bool RoleSpotExact { get; private set; } // it has to be stood on exactly
     public WPos? NextSpot { get; private set; }    // the spot that follows the current one, once the fight has shown it
+    public uint FootRingColor => _hints.FootRingColor;   // a ring at the player's feet in a colour with a meaning (0xRRGGBB, 0 = none)
+    public WDir FootRingToward => _hints.FootRingToward; // and the way it points on the floor (zero = none)
     public WPos? IdleSpot { get; private set; }    // where the player's slot waits between mechanics, if the fight has a table
     public string? ActiveModule => _bossmod.ActiveModule?.GetType().Name;
     public string? ActiveState => _bossmod.ActiveModule?.StateMachine.ActiveState?.Name;

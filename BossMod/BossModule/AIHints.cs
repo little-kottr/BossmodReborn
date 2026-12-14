@@ -177,6 +177,9 @@ public sealed class AIHints
     public WPos? NextSpot;
     // the role spot (and the one after it) has to be stood on exactly, not within a yalm: for a host to draw a dot instead of a ring
     public bool RoleSpotExact;
+    // a ring at the player's own feet in a colour that carries a meaning (0xRRGGBB, 0 = none), and the way it points on the floor (zero = none): for a host to draw
+    public uint FootRingColor;
+    public WDir FootRingToward;
     // forbidden zones that follow another player's live position (their spread circle, their bait, where the own bait would clip them)
     private readonly HashSet<ShapeDistance> _allyZones = new(ReferenceEqualityComparer.Instance);
     // Set by a host that only shows a spot (not reset by Clear): zones drawn around other players are dropped altogether, so the spot
@@ -270,6 +273,8 @@ public sealed class AIHints
         GroundSpots.Clear();
         NextSpot = null;
         RoleSpotExact = false;
+        FootRingColor = 0u;
+        FootRingToward = default;
         _allyZones.Clear();
         GoalZones.Clear();
         GoalZonesEnabled = true;

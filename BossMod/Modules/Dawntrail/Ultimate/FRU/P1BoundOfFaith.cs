@@ -21,7 +21,36 @@ sealed class P1BoundOfFaith(BossModule module) : Components.UniformStackSpread(m
 
     public WDir AssignedLane(int slot) => new(0, AssignedGroups[slot] * 5.4f);
 
-    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints) { } // we have dedicated components for this
+    private bool _knockbackDone;
+
+    // Movement hints come from dedicated components. This only tells a host which half of the arena is safe, which is easy to lose in the effects:
+    // from the cast bar until the knockback, a ring at the player's feet in the colour of the safe halos (lightning purple, fire orange),
+    // pointing at their side once they have appeared and while the player is not yet well onto it.
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (_safeHalo == default || _knockbackDone)
+            return;
+        // the colour is known from the cast bar; the side only once the halos are there (12-15, 14 casts: 7.0-7.5 s after the cast starts,
+        // and the side of the safe halos was the side the party took in 14 of 14)
+        hints.FootRingColor = _safeHalo == (uint)OID.HaloOfLevin ? 0xB060FFu : 0xFF7A1Au;
+        var side = SafeSide.X != 0f ? SafeSide.X : SafeSideFromHalos();
+        if (side != 0f && (actor.Position.X - Arena.Center.X) * side < 6f)
+            hints.FootRingToward = new(side, 0f);
+    }
+
+    private float SafeSideFromHalos()
+    {
+        WDir sum = default;
+        foreach (var halo in Module.Enemies(_safeHalo))
+            sum += halo.Position - Arena.Center;
+        return sum.X > 1f ? 1f : sum.X < -1f ? -1f : 0f;
+    }
+
+    public override void OnCastFinished(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action.ID == (uint)AID.TurnOfHeavensBlastburn)
+            _knockbackDone = true;
+    }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
