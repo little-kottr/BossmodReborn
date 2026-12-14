@@ -92,6 +92,10 @@ sealed class P2LuminousHammer(BossModule module) : Components.BaitAwayIcon(modul
     public readonly int[] BaitsPerPlayer = new int[PartyState.MaxPartySize];
     public readonly WDir[] PrevBaitOffset = new WDir[PartyState.MaxPartySize];
 
+    // The puddle is centred on its target. The default source is the module's primary actor, which is the phase 1 boss: it is dead by now, and baits
+    // from a dead source count as inactive, so no puddle player ever got a spot (seen in the recordings of 12-15, every puddle player in every pull).
+    public override Actor? BaitSource(Actor target) => target;
+
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         // note: movement hints are provided by dedicated components; this only marks targeted players as expecting to be damaged
@@ -108,6 +112,14 @@ sealed class P2LuminousHammer(BossModule module) : Components.BaitAwayIcon(modul
         {
             ++NumCasts;
             PrevBaitOffset[slot] = (Raid[slot]?.Position ?? Arena.Center) - Arena.Center;
+            if (Raid[slot] is { } hit && !CurrentBaits.Exists(b => b.Target == hit))
+            {
+                // the puddles moved to a player without the marker (12-15 00:52: they landed on a tower player from the first puddle on)
+                var gone = CurrentBaits.FindIndex(b => b.Target.IsDead);
+                if (gone >= 0)
+                    CurrentBaits.RemoveAt(gone);
+                CurrentBaits.Add(new(hit, hit, Shape, WorldState.FutureTime(1.6d)));
+            }
             if (++BaitsPerPlayer[slot] == 5)
             {
                 var target = Raid[slot]; // last bait
@@ -426,13 +438,28 @@ sealed class P2LightRampantAITowers(BossModule module) : BossComponent(module)
                 if (_config.JapaneseOverrides)
                 {
                     // Japanese parties drop the first puddle just north-east or south-west of the centre and the second one further out the same way,
-                    // then turn clockwise. A tank/healer paired with a DPS takes north-east and the DPS south-west (13 of 13 mixed pairs);
-                    // two players of the same kind are not consistent in the logs, so they keep the rule above.
+                    // then turn clockwise. A tank/healer paired with a DPS takes north-east and the DPS south-west (13 of 13 mixed pairs).
+                    // Two players of the same kind each take the spot nearer to where they stand in the ring (12-15: D1 south-west with D3 north-east,
+                    // D2 south-west with D4 due north-east); the pairing with the shorter total walk decides.
+                    var ne = Arena.Center + 5f * new WDir(0.7071f, -0.7071f);
+                    var sw = Arena.Center + 5f * new WDir(-0.7071f, 0.7071f);
                     if (actor.Class.IsSupport() != partner.Class.IsSupport())
                     {
                         north = actor.Class.IsSupport();
                     }
-                    preposSpot = Arena.Center + 5f * (north ? new WDir(0.7071f, -0.7071f) : new WDir(-0.7071f, 0.7071f));
+                    else
+                    {
+                        north = (actor.Position - ne).Length() + (partner.Position - sw).Length() <= (actor.Position - sw).Length() + (partner.Position - ne).Length();
+                    }
+                    // party-finder partners do not always follow this (12-15 01:13: the healer took south-west). If the partner already stands on
+                    // our spot and is nearer to it than we are, take the other one.
+                    var mine = north ? ne : sw;
+                    var partnerDist = (partner.Position - mine).Length();
+                    if (partnerDist < 3.5f && partnerDist < (actor.Position - mine).Length())
+                    {
+                        north = !north;
+                    }
+                    preposSpot = north ? ne : sw;
                 }
                 hints.AddForbiddenZone(new SDInvertedCircle(preposSpot, 1), bait.Activation);
             }

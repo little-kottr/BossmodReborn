@@ -203,7 +203,10 @@ sealed class P1FallOfFaith(BossModule module) : Components.CastCounter(module, d
         if (order < 5)
             return default;
         WDir dir = _config.JapaneseOverrides || _config.P1FallOfFaithEW ? new(0, -1) : new(1, 0);
-        return (order is 5 or 8 ? 2 : -2) * dir;
+        // Japanese parties: on both sides the higher of the two helpers in the priority (H1 H2 MT ST D1 D2 D3 D4) stands north of the tethered player and the
+        // lower one south ("north H > T > D south" in the macro). A party-finder group on 12-15, 22 lightning baits: west side 10 of 10, east side 10 of 12.
+        var north = _config.JapaneseOverrides ? order is 5 or 7 : order is 5 or 8;
+        return (north ? 2 : -2) * dir;
     }
 
     private WDir BaitOffset(int order, bool fire) => order == 0 ? default : order < 5 || fire ? CenterBaitOffset(order) : ProteanBaitOffset(order);
