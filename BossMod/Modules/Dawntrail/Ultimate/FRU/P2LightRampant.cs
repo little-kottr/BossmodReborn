@@ -340,6 +340,10 @@ sealed class P2LightRampantBanish(BossModule module) : P2Banish(module)
         {
             return Arena.Center + 13f * assignedDirection.ToDirection();
         }
+        // Before the cast bar says which it is, the clock spot serves both: the DPS stay on it for pairs, tanks and healers step over once it is known.
+        // Japanese players who are not in the middle tower set off about 2 s before the bar appears (24 kills); told only by the bar, the far side cannot be reached.
+        if (_config.JapaneseOverrides && Stacks.Count == 0 && Spreads.Count == 0)
+            return Arena.Center + 11.5f * assignedDirection.ToDirection();
         return null;
     }
 }
@@ -347,6 +351,21 @@ sealed class P2LightRampantBanish(BossModule module) : P2Banish(module)
 sealed class P2HouseOfLightBoss(BossModule module) : Components.GenericBaitAway(module, (uint)AID.HouseOfLightBossAOE, false)
 {
     private static readonly AOEShapeCone _shape = new(60f, 30f.Degrees()); // TODO: verify angle
+    private readonly FRUConfig _config = Service.Config.Get<FRUConfig>();
+
+    // Japanese parties take these cleaves on their clock spots: 24 kills, every role on its spot in 24 of 24, 6.3-7.9 yalms from the middle.
+    // Without a spot the generic "avoid the other cleaves" hint put the character wherever a gap was (D2's spot, seen live on 12-15).
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var clockspot = _config.JapaneseOverrides ? _config.P2Banish2SpreadSpots[assignment] : -1;
+        if (clockspot < 0)
+        {
+            base.AddAIHints(slot, actor, assignment, hints);
+            return;
+        }
+        var dir = (180f - 45f * clockspot).Degrees();
+        hints.AddForbiddenZone(new SDInvertedCircle(Arena.Center + 7f * dir.ToDirection(), 1f), CurrentBaits.Count != 0 ? CurrentBaits[0].Activation : DateTime.MaxValue);
+    }
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
