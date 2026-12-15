@@ -103,7 +103,32 @@ sealed class P2MeteorStream : MeteorStream
 
     public override void AddAIHints(int slot, Actor actor, Assignment assignment, AIHints hints)
     {
-        if (Spreads.Count == 8)
+        if (Spreads.Count == 8 && Service.Config.Get<UCOBConfig>().H3Active(Raid))
+        {
+            // three-healer Mintotto (26 Japanese kills, where each role stands when its own meteor lands): H1 south, H2 south-east, H3 east,
+            // D3 west, D1 and D2 either side of the centre, tanks south of the centre. The stock D2 spot is where their off tank stands.
+            WPos spot = assignment switch
+            {
+                Assignment.MT => new(-3f, 8f),
+                Assignment.OT => new(4.5f, 5.5f),
+                Assignment.H1 => new(-5f, 17.5f),
+                Assignment.H2 => new(11f, 15f),
+                Assignment.M1 => new(-8f, 0f),
+                Assignment.M2 => new(8.5f, -2f),
+                Assignment.R1 => new(-19f, 0f),
+                Assignment.R2 => new(17.5f, -1f),
+                _ => default
+            };
+            if (spot != default)
+            {
+                hints.AddForbiddenZone(new SDInvertedCircle(spot, 2f), Spreads.Ref(0).Activation);
+            }
+            else
+            {
+                base.AddAIHints(slot, actor, assignment, hints);
+            }
+        }
+        else if (Spreads.Count == 8)
         {
             var (dist, angle) = assignment switch
             {

@@ -142,8 +142,15 @@ sealed class P1LiquidHell(BossModule module) : LiquidHellBase(module)
 
     public BitMask Baiters;
 
+    // three-healer Mintotto: where the current set's first puddle landed; the baiter walks clockwise from there
+    private Angle _walkStart;
+    private bool _walking;
+    private const float WalkRadius = 18.9f;
+    private static readonly Angle _walkStep = 10.5f.Degrees();
+
     public void Reset(double delay, BaitMode mode)
     {
+        _walking = false;
         Mode = mode;
         NextCast = WorldState.FutureTime(delay);
         NumCasts = 0;
@@ -156,6 +163,12 @@ sealed class P1LiquidHell(BossModule module) : LiquidHellBase(module)
         if (spell.Action.ID == WatchedAction)
         {
             NextCast = WorldState.FutureTime(1.2d);
+
+            if (Mode == BaitMode.Proximity && !_walking)
+            {
+                _walking = true;
+                _walkStart = (spell.TargetXZ - Arena.Center).ToAngle() + _walkStep * (NumCasts - 1);
+            }
 
             if (Mode == BaitMode.Random && !Baiters.Any())
             {
@@ -217,6 +230,44 @@ sealed class P1LiquidHell(BossModule module) : LiquidHellBase(module)
 
                 // encourage baiter to stay on arena edge if possible
                 hints.GoalZones.Add(p => p.InDonut(center, 18, 22) ? 0.1f : 0);
+
+                if (Service.Config.Get<UCOBConfig>().H3Active(Raid))
+                {
+                    // three-healer Mintotto (24 Japanese kills): the baiter walks clockwise along the edge, 19 y from the centre, about 3.4 y per puddle
+                    // (14 y a set, clockwise in 23 or 24 of 24 kills per set), and starts on the counterclockwise side of the arc opposite Twintania.
+                    // A preference only: the zones above and the puddles still decide where it may stand.
+                    var spot = default(WPos);
+                    if (_walking)
+                    {
+                        spot = center + (_walkStart - _walkStep * NumCasts).ToDirection() * WalkRadius;
+                    }
+                    else
+                    {
+                        var away = Module.PrimaryActor.DirectionTo(center).ToAngle();
+                        var zones = Module.Enemies((uint)OID.VoidzoneLiquidHell);
+                        for (var off = 45f; off >= -30f && spot == default; off -= 15f)
+                        {
+                            var c = center + (away + off.Degrees()).ToDirection() * WalkRadius;
+                            var free = true;
+                            for (var i = 0; i < zones.Count && free; ++i)
+                            {
+                                free = zones[i].EventState == 7 || !zones[i].Position.InCircle(c, 6.5f);
+                            }
+                            for (var i = 0; i < _neurolinks.Count && free; ++i)
+                            {
+                                free = !_neurolinks[i].Position.InCircle(c, 8f);
+                            }
+                            if (free)
+                            {
+                                spot = c;
+                            }
+                        }
+                    }
+                    if (spot != default)
+                    {
+                        hints.GoalZones.Add(AIHints.GoalSingleTarget(spot, 1.5f, 1f));
+                    }
+                }
 
                 // don't drop on neurolinks
                 var countN = _neurolinks.Count;
