@@ -199,11 +199,6 @@ public class PartyRolesConfig : ConfigNode
 
     private PreferredAutoAssignContext BuildPreferredAutoAssignContext(PartyState party, List<(ulong contentId, Class job, Role role, ClassCategory category)> members)
     {
-        var pref = PreferredAutoAssignedRole;
-        var prefFamily = GetRoleFamilyForPreferredAssignment(pref);
-        if (prefFamily == null)
-            return default;
-
         var playerCid = party.Members[PartyState.PlayerSlot].ContentId;
         if (playerCid == default)
             return default;
@@ -213,6 +208,23 @@ public class PartyRolesConfig : ConfigNode
             return default;
 
         var playerEntry = members[playerIdx];
+
+        // no slot chosen: a physical ranged player is R1 (D3) and a caster R2 (D4), the Japanese party finder convention. It only changes
+        // the result when both ranged players are of the same kind - the job order alone made a Bard R2 beside a Machinist, and a
+        // Summoner R1 beside a Red Mage or Pictomancer.
+        var pref = PreferredAutoAssignedRole;
+        if (pref == Assignment.Unassigned)
+        {
+            pref = playerEntry.category switch
+            {
+                ClassCategory.PhysRanged => Assignment.R1,
+                ClassCategory.Caster => Assignment.R2,
+                _ => Assignment.Unassigned
+            };
+        }
+        var prefFamily = GetRoleFamilyForPreferredAssignment(pref);
+        if (prefFamily == null)
+            return default;
 
         // ranged player wanting a melee slot is only legal when the existing algorithm would have promoted someone (3+ ranged in party)
         var rangedCount = 0;
