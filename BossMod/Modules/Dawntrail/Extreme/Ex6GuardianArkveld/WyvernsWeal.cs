@@ -26,6 +26,7 @@ sealed class WyvernsWeal(BossModule module) : Components.GenericBaitAway(module)
     private static readonly WPos _stackEast = new(115.7f, 92.2f);
     private static readonly WPos _stackNorthEast = new(109.1f, 83.7f);
     private static readonly WPos _westRun = new(85f, 91f);
+    private static readonly WPos _westRunNorth = new(91.5f, 84.5f); // the MT group after its north-east stack: back to the west spot (14 sets, 46 of 51 players)
 
     public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
     {
@@ -119,7 +120,8 @@ sealed class WyvernsWeal(BossModule module) : Components.GenericBaitAway(module)
             {
                 return _lasers.Count < 3 || now < _lasers[2].AddSeconds(Ex6Game8.Reaction) ? _beamEast3 : _westRun;
             }
-            return lightParty == 2 ? _westRun : null;
+            // beam 3 starts in the east, 0.8 y from the north-east stack spot, and sweeps west: both groups leave right after the stacks
+            return lightParty == 2 ? _westRun : lightParty == 1 ? _westRunNorth : null;
         }
         if (_stackSeenAt != default)
         {
@@ -164,7 +166,7 @@ sealed class WyvernsWeal(BossModule module) : Components.GenericBaitAway(module)
         var spot = _mirror ? new WPos(200f - raw.Value.X, raw.Value.Z) : raw.Value;
         // stack phase: if the healer carrying this group's stack ended up somewhere else, go with the healer
         if (_stackSeenAt != default && _stackDoneAt == default && now >= _stackSeenAt.AddSeconds(5d)
-            && Ex6Game8.OwnStackTarget(Module, slot) is Actor healer && !healer.Position.InCircle(spot, 4.5f) && (raw.Value == _stackEast || raw.Value == _stackNorthEast))
+            && Ex6Game8.OwnStackTarget(Module, slot) is Actor healer && healer != actor && !healer.Position.InCircle(spot, 4.5f) && (raw.Value == _stackEast || raw.Value == _stackNorthEast))
         {
             return null;
         }

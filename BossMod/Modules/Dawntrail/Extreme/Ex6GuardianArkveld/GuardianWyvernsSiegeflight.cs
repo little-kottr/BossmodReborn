@@ -50,9 +50,10 @@ sealed class GuardianWyvernsSiegeflight(BossModule module) : Components.GenericA
             spot = lp == 2 ? c : c + 12f * _dash;
             waitingForLane = now < _laneAt.AddSeconds(2.5d); // the healer needs a moment to step into the lane too
         }
-        // if the healer carrying this group's stack stands somewhere else, leave it to the stack itself and go with the healer
+        // if the healer carrying this group's stack stands somewhere else, leave it to the stack itself and go with the healer.
+        // Not for that healer: they are the one who has to walk to the spot (12-15: the spot vanished for the Astrologian when the marker appeared)
         var target = Ex6Game8.OwnStackTarget(Module, slot);
-        if (target != null && !waitingForLane && !target.Position.InCircle(spot, 4.5f))
+        if (target != null && target != Raid[slot] && !waitingForLane && !target.Position.InCircle(spot, 4.5f))
         {
             return null;
         }
