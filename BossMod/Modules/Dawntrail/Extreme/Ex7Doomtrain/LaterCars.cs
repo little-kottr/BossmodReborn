@@ -227,7 +227,92 @@ sealed class Breathlight(BossModule module) : Components.GenericAOEs(module)
     }
 }
 
-sealed class Plummet(BossModule module) : Components.SpreadFromCastTargets(module, (uint)AID.Plummet, 8f);
+sealed class Plummet(BossModule module) : Components.SpreadFromCastTargets(module, (uint)AID.Plummet, 8f)
+{
+    // Radius 8 circles on 2, 3 and 5 players in car 5 and on 4 in car 6. In 50 Japanese kills nobody takes two of them (49-50 of 50
+    // per set), but one is shared freely: for the first set both light parties stand in the north corners. Where the physical ranged
+    // stood when the circles landed (doom_plummet4.py, marked / not marked):
+    //   2 circles: north-west corner 11 of 14 / 23 of 36
+    //   3 circles: west rim upper or centre 5 each, north-west corner 4 of 18 / north middle 13, north-west corner 6 of 32
+    //   5 circles: west rim lower 7, south-west corner 6, west rim upper 4 of 32 / west rim lower 4 of 18, the rest scattered
+    //   car 6:     west rim upper 3, south-west corner 3 of 9 / west rim lower 4, south-west corner 3 of 9
+    // So R1 gets the most used spot, and the next one in its list when that would mean a second circle. Other roles are left to the
+    // plain spread logic.
+    private static readonly WDir NW = new(-9f, -14.2f), NE = new(9f, -14.2f), NMid = new(0f, -14.2f), WUp = new(-9f, -5f), WLow = new(-9f, 5f),
+        SW = new(-9f, 14.2f), Mid = new(0f, 0f), MidUp = new(0f, -6f);
+    private static readonly WDir[][] _marked = [[NW, NE], [WUp, Mid, NW], [WLow, SW, WUp], [WUp, SW, WLow]];
+    private static readonly WDir[][] _unmarked = [[NW, MidUp], [NMid, NW, Mid], [WLow, Mid, MidUp], [WLow, SW, Mid]];
+    private readonly Ex7DoomtrainConfig _config = Service.Config.Get<Ex7DoomtrainConfig>();
+    private int _setSize;
+    private int _choice = -1;
+
+    public override void Update()
+    {
+        base.Update();
+        if (Spreads.Count == 0)
+        {
+            _setSize = 0;
+            _choice = -1;
+        }
+        else if (Spreads.Count > _setSize)
+        {
+            _setSize = Spreads.Count;
+        }
+    }
+
+    private WPos? RangedSpot(Actor actor)
+    {
+        if (_setSize == 0 || !_config.Game8Assignments)
+        {
+            return null;
+        }
+        var car = Module.FindComponent<ArenaChanges>()?.Car ?? 0u;
+        var set = car >= 6u ? 3 : _setSize <= 2 ? 0 : _setSize == 3 ? 1 : 2;
+        var marked = IsSpreadTarget(actor);
+        var list = (marked ? _marked : _unmarked)[set];
+        var c = Arena.Center;
+        var spreads = CollectionsMarshal.AsSpan(Spreads);
+        // the spot already chosen first, so the ring does not jump while it stays usable
+        for (var n = _choice >= 0 ? -1 : 0; n < list.Length; ++n)
+        {
+            var i = n < 0 ? Math.Min(_choice, list.Length - 1) : n;
+            var spot = c + list[i];
+            var mine = (actor.Position - spot).LengthSq();
+            var others = 0;
+            for (var k = 0; k < spreads.Length; ++k)
+            {
+                var t = spreads[k].Target;
+                if (t == actor || !t.Position.InCircle(spot, 8.5f))
+                {
+                    continue;
+                }
+                // marked: someone else's circle on this spot counts when they are there first (or are a tank, whose corner it is)
+                if (!marked || t.Role == Role.Tank || (t.Position - spot).LengthSq() < mine)
+                {
+                    ++others;
+                }
+            }
+            if (others <= (marked ? 0 : 1))
+            {
+                _choice = i;
+                return spot;
+            }
+        }
+        _choice = -1;
+        return null; // every listed spot would mean a second circle: the plain spread logic decides
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        if (assignment == PartyRolesConfig.Assignment.R1 && RangedSpot(actor) is WPos spot)
+        {
+            // a role spot: shown where it is, also while standing on it, and a circle shared there (one at most, see above) does not push
+            // the character off it
+            hints.AddGoalSpot(spot, 1f, Spreads.Count != 0 ? Spreads[0].Activation : default);
+        }
+    }
+}
 
 sealed class HailOfThunder(BossModule module) : Components.GenericAOEs(module)
 {
