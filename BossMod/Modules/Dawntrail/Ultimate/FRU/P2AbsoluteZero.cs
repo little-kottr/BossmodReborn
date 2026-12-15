@@ -162,7 +162,7 @@ sealed class P2Intermission(BossModule module) : Components.GenericBaitAway(modu
             {
                 var assignedPosition = Arena.Center + 9f * (180f - 45f * clockSpot).Degrees().ToDirection(); // crystal is at R=8
                 var assignedCrystal = FindCrystalAt(CrystalsOfDarkness, assignedPosition);
-                if (assignedCrystal != null)
+                if (assignedCrystal != null && !StormOver(assignedPosition))
                     hints.AddForbiddenZone(new SDPrecisePosition(assignedPosition, new WDir(default, 1f), Arena.Bounds.MapResolution, actor.Position, 0.1f));
             }
             // else: just dodge cones etc...
@@ -182,6 +182,22 @@ sealed class P2Intermission(BossModule module) : Components.GenericBaitAway(modu
         {
             _iceVeilInvincible = false;
         }
+    }
+
+    // A Hiemal Storm circle (radius 7) that is going to land on the bait spot: the spot is not asked for until it has gone off, the dodge decides.
+    // The spot has no time of its own and outranked the storm: 2026-12-15 22:51:08 a storm dropped 5.9 from the south-east spot (the off tank stood
+    // inside its crystal's ring), the Summoner was sent back to the spot and was hit for 90 % with a Damage Down.
+    private bool StormOver(WPos spot)
+    {
+        var storm = Module.FindComponent<P2HiemalStorm>();
+        if (storm == null)
+            return false;
+        foreach (var c in storm.Casters)
+        {
+            if (c.Origin.InCircle(spot, 8f))
+                return true;
+        }
+        return false;
     }
 
     private static Actor? FindCrystalAt(List<Actor> crystals, WPos pos)
