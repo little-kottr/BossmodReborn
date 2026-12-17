@@ -4,7 +4,7 @@ sealed class M11STheTyrantStates : StateMachineBuilder
 {
     public M11STheTyrantStates(BossModule module) : base(module)
     {
-        DeathPhase(default, SinglePhase).ActivateOnEnter<M11SIdleSpotsJP>().ActivateOnEnter<M11SRangedSpotsJP>().ActivateOnEnter<M11SH2SpotsJP>().ActivateOnEnter<M11SH1SpotsJP>()
+        DeathPhase(default, SinglePhase).ActivateOnEnter<M11SIdleSpotsJP>().ActivateOnEnter<M11SRangedSpotsJP>().ActivateOnEnter<M11SH2SpotsJP>().ActivateOnEnter<M11SH1SpotsJP>().ActivateOnEnter<M11SMitigation>()
             .ActivateOnEnter<ArenaChanges>();
     }
 
@@ -42,6 +42,7 @@ sealed class M11STheTyrantStates : StateMachineBuilder
             .ActivateOnExit<FireAndFury>()
             .ActivateOnExit<MeteorainComets>()
             .ActivateOnExit<FearsomeFireball>()
+            .ActivateOnExit<OneAndOnly>()
             .ActivateOnExit<CosmicKiss>()
             .ActivateOnExit<CometTethers>()
             .ActivateOnExit<TripleTyrannhilation>()
@@ -68,6 +69,7 @@ sealed class M11STheTyrantStates : StateMachineBuilder
             .DeactivateOnExit<MaelstromGustCones>()
             .DeactivateOnExit<MaelstromBaitSafeSpots>()
             .DeactivateOnExit<FearsomeFireball>()
+            .DeactivateOnExit<OneAndOnly>()
             .DeactivateOnExit<CosmicKiss>()
             .DeactivateOnExit<CometTethers>()
             .DeactivateOnExit<TripleTyrannhilation>()
