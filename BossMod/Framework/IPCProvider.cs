@@ -164,6 +164,26 @@ sealed class IPCProvider : IDisposable
             return next == DateTime.MaxValue ? float.MaxValue : (float)(next - DateTime.Now).TotalSeconds;
         });
 
+        // True while the active phase ends by the boss running out of HP with the boss leaving afterwards (PhaseHint.EndsByHpIntoDowntime),
+        // and in the lead-in of the phase after it, until the boss is gone. The timeline has no time for such an end: the caller looks at HP.
+        Register("Timeline.PhaseEndsByHp", () =>
+        {
+            var sm = bossmod.ActiveModule?.StateMachine;
+            if (sm?.ActiveState == null || sm.ActivePhase == null)
+            {
+                return false;
+            }
+
+            if ((sm.ActivePhase.Hint & StateMachine.PhaseHint.EndsByHpIntoDowntime) != 0)
+            {
+                return true;
+            }
+
+            var i = sm.ActivePhaseIndex;
+            return i > 0 && (sm.Phases[i - 1].Hint & StateMachine.PhaseHint.EndsByHpIntoDowntime) != 0 && sm.TimeSincePhaseEnter < 30f
+                && sm.NextTransitionWithFlag(StateMachine.StateHint.DowntimeStart) != DateTime.MaxValue;
+        });
+
         Register("Timeline.NextDowntimeEndIn", () =>
         {
             var module = bossmod.ActiveModule;

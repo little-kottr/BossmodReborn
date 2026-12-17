@@ -89,13 +89,16 @@ sealed class Ex8EnuoStates : StateMachineBuilder
         Emptiness(id + 0x070000u, 8.7f);
         DeepFreeze(id + 0x080000u, 6.1f);
         Meteorain(id + 0x090000u, 3.2f);
-        SimpleState(id + 0x100000u, 8.9f, "Adds");
+        SimpleState(id + 0x100000u, 8.9f, "Adds")
+            .SetHint(StateMachine.StateHint.DowntimeStart); // the boss starts All For Naught and is gone 5 s later
     }
 
     private void AddPhase(uint id)
     {
-        Cast(id, AID.AllForNaught, 0f, 5f, "Add Transition");
-        ActorCast(id + 0x010000u, _module.CastingAdd, AID.LoomingEmptinessCastbar, 14.2f, 5.0f, false, "Knockback");
+        Cast(id, AID.AllForNaught, 0f, 5f, "Add Transition")
+            .SetHint(StateMachine.StateHint.DowntimeStart);
+        ActorCast(id + 0x010000u, _module.CastingAdd, AID.LoomingEmptinessCastbar, 14.2f, 5.0f, false, "Knockback")
+            .SetHint(StateMachine.StateHint.DowntimeEnd); // the first add can be attacked about 1.5 s after this cast
         ActorCast(id + 0x020000u, _module.CastingAdd, AID.VoidalTurbulenceCastBar, 3.2f, 7f, false, "Cones + Towers");
         ActorCast(id + 0x030000u, _module.CastingAdd, AID.VoidalTurbulenceCastBar, 30f, 7f, false, "Cones + Towers (again)"); // Timing on this one could be 'fun'
         SimpleState(id + 0x040000u, 60f, "Add Enrage?"); // I have no idea when this would actually go off.

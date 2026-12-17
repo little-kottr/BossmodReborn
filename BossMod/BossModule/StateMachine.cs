@@ -27,6 +27,7 @@ public sealed class StateMachine(List<StateMachine.Phase> phases)
     {
         None = 0,
         StartWithDowntime = 1 << 0, // the phase starts with downtime
+        EndsByHpIntoDowntime = 1 << 1, // the phase ends when the boss runs out of HP and the boss then leaves while the fight goes on: a burst started in its last seconds is thrown away
     }
 
     public class State

@@ -9,6 +9,7 @@ sealed class Ex3QueenEternalStates : StateMachineBuilder
         _module = module;
         SimplePhase(default, Phase1, "P1")
             .ActivateOnEnter<ArenaChanges>().ActivateOnEnter<Ex3AutoAddle>().ActivateOnEnter<Ex3IdleSpotsJP>().ActivateOnEnter<Ex3H2SpotsJP>().ActivateOnEnter<Ex3H1SpotsJP>().ActivateOnEnter<Ex3RangedSpotsJP>() // it still counts if boss hp reaches 1 after cast finishes if its almost in the same moment, previously that case prevented the phase transition
+            .SetHint(StateMachine.PhaseHint.EndsByHpIntoDowntime)
             .Raw.Update = () => Module.PrimaryActor.IsDeadOrDestroyed || Module.PrimaryActor.HPMP.CurHP == 1u && _module.FindComponent<ArenaChanges>()?.EnrageCastStarted == true;
         SimplePhase(1u, Phase2, "P2")
             .Raw.Update = () => Module.PrimaryActor.IsDeadOrDestroyed && _module.BossP2()?.IsDeadOrDestroyed == true;
