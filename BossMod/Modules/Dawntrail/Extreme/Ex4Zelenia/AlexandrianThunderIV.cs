@@ -22,6 +22,17 @@ sealed class AlexandrianThunderIV(BossModule module) : Components.GenericAOEs(mo
         }
     }
 
+    // the second ring is known while the first is still being cast: the movement logic gets it with its own time (the drawing shows one)
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        if (_aoes.Count > 1)
+        {
+            ref readonly var next = ref CollectionsMarshal.AsSpan(_aoes)[1];
+            hints.AddForbiddenZone(next.Shape, next.Origin, next.Rotation, next.Activation);
+        }
+    }
+
     public override void OnCastFinished(Actor caster, ActorCastInfo spell)
     {
         if (spell.Action.ID is (uint)AID.AlexandrianThunderIVCircle or (uint)AID.AlexandrianThunderIVDonut)

@@ -22,6 +22,7 @@ sealed class AIBehaviour(AIController ctrl, RotationModuleManager autorot, Prese
     private readonly NavigationDecision.Context _naviCtx = new();
     private readonly NavigationDecision.Context _naviSprintCtx = new();
     private static readonly ActionTweaksConfig _tweaks = Service.Config.Get<ActionTweaksConfig>();
+    private DateTime _lastNaviSeen; // last time the navigation had somewhere to go
     private bool _sprintPlanned; // the current navigation decision counts on Sprint, which is ready but not pressed yet
     private float _walkLeeway = float.MaxValue; // leeway of the same move without Sprint
     private NavigationDecision _naviDecision;
@@ -95,8 +96,9 @@ sealed class AIBehaviour(AIController ctrl, RotationModuleManager autorot, Prese
             }
         }
         var delay = lo + Random.Shared.NextDouble() * (hi - lo);
-        // a longer wait taken from the logs must not eat the time needed to get there
-        return Math.Min(delay, Math.Max(baseLo, _naviDecision.LeewaySeconds - 0.5f));
+        // a wait must not eat the time needed to get there: with less than half a second to spare there is none at all
+        // (the low end of the range used to be kept even then, which made a tight dodge late by design)
+        return Math.Min(delay, Math.Max(0d, _naviDecision.LeewaySeconds - 0.5f));
     }
 
     public async Task Execute(Actor player, Actor master)
@@ -196,9 +198,16 @@ sealed class AIBehaviour(AIController ctrl, RotationModuleManager autorot, Prese
                 var moveWithMaster = masterIsMoving && _followMaster;
                 ForceMovementIn = moveWithMaster || gazeImminent || pyreticImminent ? default : _naviDecision.LeewaySeconds;
 
+                // the next step of a dodge that is already under way (a spot was shown less than 2.5 s ago) is taken at once: the reaction
+                // time belongs to the first sign of a mechanic, not to every hop of a sequence that comes a second apart
+                var followUp = _naviDecision.Destination != null && (WorldState.CurrentTime - _lastNaviSeen).TotalSeconds < 2.5d;
+                if (_naviDecision.Destination != null)
+                {
+                    _lastNaviSeen = WorldState.CurrentTime;
+                }
                 if (_config.MoveDelay != 0d && !hadNavi && _naviDecision.Destination != null)
                 {
-                    _navStartTime = WorldState.FutureTime(ReactionDelay());
+                    _navStartTime = WorldState.FutureTime(followUp ? Math.Min(0.1d, ReactionDelay()) : ReactionDelay());
                 }
 
                 if (!forbidTargeting && !cancel)

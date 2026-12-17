@@ -21,6 +21,19 @@ sealed class ThunderSlash : Components.SimpleAOEs
     {
         MaxDangerColor = 2;
     }
+
+    // The six cones are cast together and go off a second apart. The drawing shows the next two; the movement logic gets all of them with
+    // their own times, so it can plan a way through instead of hopping from cone to cone one second ahead.
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        var all = CollectionsMarshal.AsSpan(Casters);
+        for (var i = Math.Max(0, MaxCasts); i < all.Length; ++i)
+        {
+            ref readonly var c = ref all[i];
+            hints.AddForbiddenZone(c.Shape, c.Origin, c.Rotation, c.Activation);
+        }
+    }
 }
 
 [ModuleInfo(BossModuleInfo.Maturity.Verified, Contributors = "The Combat Reborn Team (Malediktus)", GroupType = BossModuleInfo.GroupType.CFC, GroupID = 1031, NameID = 13861, PlanLevel = 100)]

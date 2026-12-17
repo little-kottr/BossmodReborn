@@ -6,6 +6,7 @@ sealed class DonutSectorTowers(BossModule module) : Components.GenericTowers(mod
     private BitMask forbidden;
     private int emblazoncounter;
     private int envccounter;
+    private readonly List<(AOEShapeDonutSector shape, Angle rotation)> _roseTiles = []; // the tiles the four roses landed on
 
     public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
     {
@@ -26,6 +27,42 @@ sealed class DonutSectorTowers(BossModule module) : Components.GenericTowers(mod
                     Ex4Game8.AssignBloomTowers(Module, towers, forbidden, Ex4Game8.MidTile(_tiles));
                 }
             }
+        }
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        if (spell.Action.ID == (uint)AID.Emblazon && WorldState.Actors.Find(spell.MainTargetID) is { } target)
+        {
+            // the rose lands on the tile the marked player stands on
+            var offset = target.Position - Arena.Center;
+            var angle = Angle.FromDirection(offset);
+            var best = 0;
+            for (var i = 1; i < 8; ++i)
+            {
+                if (Math.Abs((FloorTiles.TileAngles[i] - angle).Normalized().Rad) < Math.Abs((FloorTiles.TileAngles[best] - angle).Normalized().Rad))
+                {
+                    best = i;
+                }
+            }
+            _roseTiles.Add((offset.LengthSq() < 64f ? FloorTiles.DonutSIn : FloorTiles.DonutS, FloorTiles.TileAngles[best]));
+        }
+    }
+
+    // A rose tile blooms about 1.5 s after Emblazon and can join a tower. Marked players leave the rose tiles as soon as the roses are down,
+    // not only once the bloom has redrawn the towers (2.8 s before they go off).
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        if (slot < 0 || !forbidden[slot] || envccounter >= 4 || Towers.Count == 0 || _roseTiles.Count == 0)
+        {
+            return;
+        }
+        var activation = CollectionsMarshal.AsSpan(Towers)[0].Activation;
+        for (var i = 0; i < _roseTiles.Count; ++i)
+        {
+            hints.AddForbiddenZone(_roseTiles[i].shape, Arena.Center, _roseTiles[i].rotation, activation);
         }
     }
 
