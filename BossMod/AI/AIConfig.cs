@@ -62,6 +62,9 @@ sealed class AIConfig : ConfigNode
     [PropertyDisplay("Follow through portals", tooltip: "When the followed party member jumps far away or vanishes out of combat, walk to the nearest usable object next to where they were and use it. Gets a follower through dungeon portals, lifts and shortcuts. The duty exit is never used.")]
     public bool FollowThroughPortals = true;
 
+    [PropertyDisplay("Healers: switch back on after a raise", tooltip: "Automatic movement switches off when you die. As a healer it comes back on by itself, following the same party member, as soon as you are raised. Other roles switch it back on by hand.")]
+    public bool HealerResumeAfterRaise = true;
+
     [PropertyDisplay("Follow through portals: answer the confirmation", tooltip: "If the portal asks whether to use it, answer yes. Only a prompt that opens within a few seconds of this character's own use of the portal is answered.", depends: nameof(FollowThroughPortals))]
     public bool FollowThroughPortalsConfirm = true;
 

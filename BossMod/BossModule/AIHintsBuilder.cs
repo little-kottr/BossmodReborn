@@ -22,6 +22,7 @@ public sealed class AIHintsBuilder : IDisposable
     private float _cachedObstacleRes;
     private DateTime _rsrNoCastingUntil;
     private bool _playerWasDead;
+    private int _resumeFollowSlot = -1; // the party member that was followed when a death switched the automatic movement off
     private readonly FairyPlacement _fairy;
     private DateTime _rsrNoCastingExpiry;
 
@@ -72,8 +73,20 @@ public sealed class AIHintsBuilder : IDisposable
         {
             if (player.IsDead && !_playerWasDead && AI.AIManager.Instance is { Beh: not null } ai)
             {
+                _resumeFollowSlot = ai.MasterSlot;
                 ai.SwitchToIdle();
                 Service.Logger?.Information("[AI] switched off: the player died");
+            }
+            // A healer is the exception (2026-12-17: the Astrologian on the second machine stood still for 37 s after a raise and died where he
+            // lay): raised, the movement comes back on with the party member it followed, unless it was switched on by hand meanwhile.
+            if (!player.IsDead && _playerWasDead && _resumeFollowSlot >= 0)
+            {
+                if (player.Role == Role.Healer && Service.Config.Get<AI.AIConfig>().HealerResumeAfterRaise && AI.AIManager.Instance is { Beh: null } idle)
+                {
+                    idle.SwitchToFollow(_resumeFollowSlot);
+                    Service.Logger?.Information("[AI] switched back on: the healer was raised");
+                }
+                _resumeFollowSlot = -1;
             }
             _playerWasDead = player.IsDead;
             if (!player.InCombat && !player.IsDead)
