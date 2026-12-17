@@ -396,7 +396,11 @@ sealed class AIBehaviour(AIController ctrl, RotationModuleManager autorot, Prese
 
         if (stanceBoss != null)
         {
-            if (_config.BossFightStance == AIBossFightStance.South)
+            if (player.Role == Role.Healer && bossModule != null && IsExtraLargeBoss(bossModule, stanceBoss))
+            {
+                AddMiddleOfArenaGoal(hints, bossModule);
+            }
+            else if (_config.BossFightStance == AIBossFightStance.South)
             {
                 AddSouthOfBossGoal(hints, stanceBoss);
             }
@@ -411,6 +415,39 @@ sealed class AIBehaviour(AIController ctrl, RotationModuleManager autorot, Prese
 
     // The boss-fight idle spots are weak on purpose: every weight is below 1, so any goal zone from a boss module or a rotation outweighs them
     // and they only decide where to stand when nothing else has an opinion.
+
+    // An extra-large boss stands at the edge of the arena or outside it (the Endsinger, Queen Eternal): "south of it" and "behind it" are no
+    // places to stand, and a healer left to those rules ends up anywhere (2026-12-17, the Endsinger: 17.6 from the middle when Galaxias
+    // threw everyone 13 outward). There a healer idles near the middle of the arena, where a knockback from the middle is survivable and
+    // the whole party is in range of the area heals: within 6.5 of the centre, H1 a little to the west and H2 a little to the east so the
+    // two do not share one spot.
+    private static bool IsExtraLargeBoss(BossModule module, Actor boss)
+    {
+        var arena = module.Arena;
+        return boss.HitboxRadius >= 15f || (boss.Position - arena.Center).Length() + 1f >= arena.Bounds.Radius;
+    }
+
+    private void AddMiddleOfArenaGoal(AIHints hints, BossModule module)
+    {
+        var center = module.Arena.Center;
+        var side = Service.Config.Get<PartyRolesConfig>()[WorldState.Party.Members[PartyState.PlayerSlot].ContentId] switch
+        {
+            PartyRolesConfig.Assignment.H1 => -1f, // west
+            PartyRolesConfig.Assignment.H2 => 1f, // east
+            _ => 0f
+        };
+        const float radiusSq = 6.5f * 6.5f;
+        hints.GoalZones.Add(p =>
+        {
+            var offset = p - center;
+            if (offset.LengthSq() > radiusSq)
+            {
+                return 0f;
+            }
+
+            return side != 0f && offset.X * side > 0.5f ? 0.5f : 0.4f; // the own half is slightly better; +X is east
+        });
+    }
 
     // south side of the boss, within the configured distance of its hitbox
     private static void AddSouthOfBossGoal(AIHints hints, Actor boss)
