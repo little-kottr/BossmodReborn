@@ -45,6 +45,8 @@ public sealed class Plugin : IAsyncDalamudPlugin
     private DateTime _throttleInteract;
     private DateTime _portalConfirmUntil; // a yes/no prompt opening before this time belongs to a portal the follower just used
     private DateTime _portalPromptSeen;
+    private DateTime _raisePromptSeen; // when the raise prompt of a follower was first seen
+    private DateTime _dutyPopSeen;
     private DateTime _throttleFateSync;
     private DateTime _throttleLeaveDuty;
     private WorldOverlayNode? _worldOverlayNode;
@@ -419,6 +421,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
             }
             ConfirmPortalPrompt();
         }
+        AnswerFollowerPrompts();
 
         if (_ws.Party.Player()?.CastInfo != null)
         {
@@ -500,6 +503,104 @@ public sealed class Plugin : IAsyncDalamudPlugin
         Service.Log("[ExecHints] Answered yes to a portal prompt");
         _portalConfirmUntil = default;
         _portalPromptSeen = default;
+    }
+
+    // A follower - a character whose follow slot is another party member, i.e. the one that runs unattended on the second machine - takes a
+    // raise and the duty pop by itself. The raise only while the status Raise is on the dead player and the prompt names a party member
+    // (the other yes/no prompt of a dead player, return to the start, names nobody), and only once the spot is safe: inside the arena and
+    // clear of every forbidden zone that is active or due within 8 s. After 40 s it is taken anyway, the offer does not last.
+    private unsafe void AnswerFollowerPrompts()
+    {
+        var cfg = Service.Config.Get<AI.AIConfig>();
+        if (cfg.FollowSlot == PartyState.PlayerSlot)
+        {
+            _raisePromptSeen = _dutyPopSeen = default;
+            return;
+        }
+        var unitManager = FFXIVClientStructs.FFXIV.Client.UI.RaptureAtkUnitManager.Instance();
+        if (unitManager == null)
+        {
+            return;
+        }
+
+        var duty = cfg.FollowerAcceptDuty ? unitManager->GetAddonByName("ContentsFinderConfirm") : null;
+        if (duty != null && duty->IsVisible)
+        {
+            if (_dutyPopSeen == default)
+            {
+                _dutyPopSeen = _ws.CurrentTime;
+            }
+            else if ((_ws.CurrentTime - _dutyPopSeen).TotalSeconds >= 1.5d)
+            {
+                var commence = new FFXIVClientStructs.FFXIV.Component.GUI.AtkValue { Type = FFXIVClientStructs.FFXIV.Component.GUI.AtkValueType.Int, Int = 8 };
+                duty->FireCallback(1, &commence, true);
+                Service.Log("[AI] follower: accepted the duty pop");
+                _dutyPopSeen = _ws.FutureTime(5d); // not again for a while
+            }
+        }
+        else if (_dutyPopSeen <= _ws.CurrentTime)
+        {
+            _dutyPopSeen = default;
+        }
+
+        var player = _ws.Party.Player();
+        var prompt = cfg.FollowerAcceptRaise && player is { IsDead: true } && player.FindStatus(148u) != null ? unitManager->GetAddonByName("SelectYesno") : null;
+        if (prompt == null || !prompt->IsVisible || player == null)
+        {
+            _raisePromptSeen = default;
+            return;
+        }
+        var text = ((FFXIVClientStructs.FFXIV.Client.UI.AddonSelectYesno*)prompt)->PromptText->NodeText.ToString();
+        var namesMember = false;
+        foreach (var m in _ws.Party.WithoutSlot(true, true, true))
+        {
+            if (m != player && m.Name.Length > 2 && text.Contains(m.Name, StringComparison.Ordinal))
+            {
+                namesMember = true;
+                break;
+            }
+        }
+        if (!namesMember)
+        {
+            return;
+        }
+        if (_raisePromptSeen == default)
+        {
+            _raisePromptSeen = _ws.CurrentTime;
+            return;
+        }
+        var waited = (_ws.CurrentTime - _raisePromptSeen).TotalSeconds;
+        if (waited < 1d)
+        {
+            return;
+        }
+        if (waited < 40d && !RaiseSpotSafe(player))
+        {
+            return;
+        }
+        var yes = new FFXIVClientStructs.FFXIV.Component.GUI.AtkValue { Type = FFXIVClientStructs.FFXIV.Component.GUI.AtkValueType.Int, Int = 0 };
+        prompt->FireCallback(1, &yes, true);
+        Service.Log($"[AI] follower: accepted the raise after {waited:f1} s at {player.Position}");
+        _raisePromptSeen = default;
+    }
+
+    private bool RaiseSpotSafe(Actor player)
+    {
+        var pos = player.Position;
+        if (_bossmod.ActiveModule is { } module && module.StateMachine.ActiveState != null && !module.Arena.Bounds.Contains(pos - module.Arena.Center))
+        {
+            return false;
+        }
+        var soon = _ws.FutureTime(8d);
+        var zones = _hints.ForbiddenZones;
+        for (var i = 0; i < zones.Count; ++i)
+        {
+            if (zones[i].activation <= soon && zones[i].shapeDistance.Distance(pos) <= 0.5f)
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     private unsafe bool CheckInteractRange(Actor? player, Actor? target)
