@@ -117,7 +117,39 @@ sealed class IPCProvider : IDisposable
             }
 
             var next = module.StateMachine.NextTransitionWithFlag(StateMachine.StateHint.Knockback);
-            return next == DateTime.MaxValue ? float.MaxValue : (float)(next - DateTime.Now).TotalSeconds;
+            if (next != DateTime.MaxValue)
+            {
+                return (float)(next - DateTime.Now).TotalSeconds;
+            }
+
+            // No knockback state ahead: a module without a timeline (most normal trials are one trivial phase) never has the flag, and the
+            // rotation plugin's anti-knockback never saw its knockbacks (2026-12-17, Endsinger's Galaxias). Its active knockback components
+            // answer instead: the first one that will move the player.
+            var player = module.WorldState.Party.Player();
+            if (player == null)
+            {
+                return float.MaxValue;
+            }
+            var now = module.WorldState.CurrentTime;
+            var best = double.MaxValue;
+            var comps = module.Components;
+            for (var i = 0; i < comps.Count; ++i)
+            {
+                if (comps[i] is not Components.GenericKnockback kb)
+                {
+                    continue;
+                }
+                var active = kb.ActiveKnockbacks(PartyState.PlayerSlot, player);
+                for (var j = 0; j < active.Length; ++j)
+                {
+                    var left = (active[j].Activation - now).TotalSeconds;
+                    if (left > 0d && left < best)
+                    {
+                        best = left;
+                    }
+                }
+            }
+            return best == double.MaxValue ? float.MaxValue : (float)best;
         });
 
         Register("Timeline.NextDowntimeIn", () =>

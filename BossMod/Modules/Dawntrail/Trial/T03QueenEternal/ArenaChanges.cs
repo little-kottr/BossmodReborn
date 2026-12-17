@@ -4,6 +4,7 @@ sealed class ArenaChanges(BossModule module) : BossComponent(module)
 {
     private readonly WPos SplitArenaCenter = new(100f, 94f);
     private BitMask gravity;
+    private readonly DateTime[] _gravityEnd = new DateTime[64];
 
     public override void OnMapEffect(byte index, uint state)
     {
@@ -46,6 +47,10 @@ sealed class ArenaChanges(BossModule module) : BossComponent(module)
         if (status.ID == (uint)SID.GravitationalAnomaly && Raid.FindSlot(actor.InstanceID) is var slot && slot >= 0)
         {
             gravity.Set(slot);
+            if (slot < _gravityEnd.Length)
+            {
+                _gravityEnd[slot] = status.ExpireAt;
+            }
         }
     }
 
@@ -55,6 +60,19 @@ sealed class ArenaChanges(BossModule module) : BossComponent(module)
         {
             gravity.Clear(slot);
         }
+    }
+
+    // While anyone floats the two platforms are joined into one rectangle, so the gap between them (x 96-104) looks like floor. It is a hole
+    // for whoever does not float, and for a floating player from the moment Gravitational Anomaly ends (2026-12-17 04:55: the Astrologian
+    // stood at (97.8, 99.7) when it ran out and fell).
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Arena.Center != SplitArenaCenter || Arena.Bounds is not ArenaBoundsRect)
+        {
+            return;
+        }
+        var from = slot >= 0 && slot < _gravityEnd.Length && gravity[slot] ? _gravityEnd[slot] : WorldState.CurrentTime;
+        hints.AddForbiddenZone(new SDRect(new WPos(100f, 85f), new WPos(100f, 103f), 4.5f), from);
     }
 
     public override void Update()

@@ -90,7 +90,23 @@ sealed class FatalismStars(BossModule module) : Components.GenericAOEs(module, (
     }
 }
 
-sealed class Galaxias(BossModule module) : Components.SimpleKnockbacks(module, (uint)AID.GalaxiasAOE, 13f);
+sealed class Galaxias(BossModule module) : Components.SimpleKnockbacks(module, (uint)AID.GalaxiasAOE, 13f)
+{
+    // 13 away from the middle of a round arena of radius 20: safe within 6.5 of the origin, or anywhere with a knockback immunity up
+    // (2026-12-17 05:59: the Astrologian on the second machine stood 17.6 and 12.7 out and was thrown off both times).
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Casters.Count != 0)
+        {
+            ref readonly var c = ref Casters.Ref(0);
+            var act = c.Activation;
+            if (!IsImmune(slot, act))
+            {
+                hints.AddForbiddenZone(new SDInvertedCircle(c.Origin, 6.5f), act);
+            }
+        }
+    }
+}
 sealed class ElenchosCenter(BossModule module) : Components.SimpleAOEs(module, (uint)AID.ElenchosCenter, new AOEShapeRect(40f, 7f));
 sealed class ElenchosSides(BossModule module) : Components.SimpleAOEs(module, (uint)AID.ElenchosSidesAOE, new AOEShapeRect(40f, 6.5f, 40f));
 
