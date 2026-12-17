@@ -15,6 +15,7 @@ sealed class DonutSectorTowers(BossModule module) : Components.GenericTowers(mod
             forbidden.Set(Raid.FindSlot(targetID));
             if (++emblazoncounter == 4)
             {
+                EnableHints = true;
                 var towers = CollectionsMarshal.AsSpan(Towers);
                 var len = towers.Length;
                 for (var i = 0; i < len; ++i)
@@ -102,6 +103,17 @@ sealed class DonutSectorTowers(BossModule module) : Components.GenericTowers(mod
             else if (index is >= 0x2D and <= 0x34)
             {
                 AddTower(FloorTiles.DonutSIn, 0x2D);
+            }
+            // Who soaks is only known once the four rose markers are out: no tower hints before that (they sent a player towards a tower
+            // and the marker turned him round two seconds later). Towers that appear after the markers get the forbidden players at once.
+            EnableHints = emblazoncounter >= 4;
+            if (emblazoncounter >= 4)
+            {
+                var all = CollectionsMarshal.AsSpan(Towers);
+                for (var i = 0; i < all.Length; ++i)
+                {
+                    all[i].ForbiddenSoakers = forbidden;
+                }
             }
         }
         else if (state is 0x00800040u or 0x80000040u && ++envccounter == 4)
