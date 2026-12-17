@@ -20,6 +20,10 @@ sealed class AIBehaviour(AIController ctrl, RotationModuleManager autorot, Prese
     public Preset? AIPreset = aiPreset;
     private static readonly AIConfig _config = Service.Config.Get<AIConfig>();
     private readonly NavigationDecision.Context _naviCtx = new();
+    private readonly NavigationDecision.Context _naviSprintCtx = new();
+    private static readonly ActionTweaksConfig _tweaks = Service.Config.Get<ActionTweaksConfig>();
+    private bool _sprintPlanned; // the current navigation decision counts on Sprint, which is ready but not pressed yet
+    private float _walkLeeway = float.MaxValue; // leeway of the same move without Sprint
     private NavigationDecision _naviDecision;
     private bool _afkMode;
     private bool _followMaster; // if true, our navigation target is master rather than primary target - this happens e.g. in outdoor or in dungeons during gathering trash
@@ -164,6 +168,23 @@ sealed class AIBehaviour(AIController ctrl, RotationModuleManager autorot, Prese
 
                     // there is a difference between having a small positive leeway and having a negative one for pathfinding, prefer to keep positive
                     _naviDecision.LeewaySeconds = Math.Max(0f, _naviDecision.LeewaySeconds - 0.1f);
+
+                    // walking is short of time and Sprint is ready: plan the move at Sprint speed, so that a cast in progress is finished
+                    // whenever Sprint still gets us there (Sprint itself is pressed below, as soon as the cast lets it through)
+                    _walkLeeway = _naviDecision.LeewaySeconds;
+                    _sprintPlanned = false;
+                    if (_config.SprintToSpot && _tweaks.PreventMovingSafetyRelease && !_afkMode && _naviDecision.Destination is { } walkDest && _walkLeeway < SprintPlan.ConsiderBelow
+                        && (walkDest - player.Position).LengthSq() > SprintPlan.MinDistanceSq && SprintPlan.Ready(WorldState, player))
+                    {
+                        var sprint = await Task.Run(() => NavigationDecision.Build(_naviSprintCtx, WorldState.CurrentTime, hints, player, WorldState.Client.MoveSpeed * SprintPlan.SpeedFactor, forbiddenZoneCushion: _config.PreferredDistance)).ConfigureAwait(false);
+                        var sprintLeeway = sprint.LeewaySeconds - SprintPlan.Margin - 0.1f;
+                        if (sprint.Destination != null && sprintLeeway > _walkLeeway)
+                        {
+                            sprint.LeewaySeconds = sprintLeeway;
+                            _naviDecision = sprint;
+                            _sprintPlanned = true;
+                        }
+                    }
                 }
 
                 if (cancel)
@@ -773,7 +794,8 @@ sealed class AIBehaviour(AIController ctrl, RotationModuleManager autorot, Prese
             // sprint, if not in combat and far enough away from destination
             // in combat: sprint when the spot is more than 5 away and walking would arrive with less than half a second to spare
             // (stock waited until there was no time left at all, and used the lowest priority)
-            var sprintInCombat = player.InCombat && distSq > 25f && _naviDecision.LeewaySeconds <= (_config.SprintToSpot ? 0.5f : 0f);
+            // a move planned on Sprint presses it as soon as walking alone would have a second or less to spare
+            var sprintInCombat = player.InCombat && distSq > 25f && (_sprintPlanned ? _walkLeeway <= 1f : _naviDecision.LeewaySeconds <= (_config.SprintToSpot ? 0.5f : 0f));
             if (player.InCombat ? sprintInCombat : player != master && distSq > 400f)
             {
                 queueForSprint?.Push(ActionDefinitions.IDSprint, player, sprintInCombat && _config.SprintToSpot ? ActionQueue.Priority.High : ActionQueue.Priority.Minimal + 100f);

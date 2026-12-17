@@ -26,7 +26,7 @@ public sealed class ActionTweaksConfig : ConfigNode
     [PropertyDisplay("Prevent movement while casting: also while Rotation Solver Reborn runs the rotation", tooltip: "Off: the option above is ignored while Rotation Solver Reborn's autorotation is active.", tags: ["slidecast"])]
     public bool PreventMovingWithRSR = true;
 
-    [PropertyDisplay("Prevent movement while casting: let go when a mechanic needs you to move now", tooltip: "Movement is released as soon as finishing the cast would make you late: you stand in a danger zone that goes off before the cast ends, or the walk to your position has no time to spare. Uses the same pathfinding as the destination line.", tags: ["slidecast"])]
+    [PropertyDisplay("Slidecast: let movement interrupt a cast only when you would be late for the spot", tooltip: "Covers your own movement keys (with 'Prevent movement while casting' on) and auto-movement. A cast is interrupted by moving only when waiting for its slidecast window would make you late for the safe spot, role spot or mechanic spot. If Sprint is ready and gets you there in time, the cast is finished and Sprint is used as it ends. Off: movement never interrupts a cast for a mechanic.", tags: ["slidecast"])]
     public bool PreventMovingSafetyRelease = true;
 
     [PropertyDisplay("Prevent movement while casting: only in trials, raids and ultimates", tooltip: "On: no lock in dungeons, the open world and other content. Off: the lock applies everywhere.", tags: ["slidecast"])]

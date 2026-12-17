@@ -17,6 +17,7 @@ sealed class AIController(WorldState ws, ActionManagerEx amex, MovementOverride 
     private readonly CastSettleHold _castHold = new();
     private readonly ActionManagerEx _amex = amex;
     private readonly MovementOverride _movement = movement;
+    private static readonly ActionTweaksConfig _tweaks = Service.Config.Get<ActionTweaksConfig>();
 
     public bool IsVerticalAllowed => Service.Condition[ConditionFlag.InFlight];
     public Angle CameraFacing => (Camera.Instance?.CameraAzimuth ?? 0f).Radians() + 180f.Degrees();
@@ -57,7 +58,9 @@ sealed class AIController(WorldState ws, ActionManagerEx amex, MovementOverride 
         // so a cast started this frame by an external plugin (e.g. RSR) looks like 'no cast', gets interrupted by a one-frame move, and the two lock into a cast/interrupt loop
         // if no cast has started yet but one is imminent, only an urgent dodge (no leeway left) is allowed to pre-empt it
         var castRemaining = _amex.CastTimeRemaining;
-        var mustMoveNow = AllowInterruptingCastByMovement || (castRemaining > 0f ? NaviLeewaySeconds <= castRemaining - 0.5f : NaviLeewaySeconds <= 0f);
+        // a running cast is only interrupted when waiting for its slidecast window would make us late, and only if the setting allows that at all
+        // (the leeway already counts a ready Sprint in, see AIBehaviour)
+        var mustMoveNow = AllowInterruptingCastByMovement || (castRemaining > 0f ? _tweaks.PreventMovingSafetyRelease && NaviLeewaySeconds <= castRemaining - 0.5f : NaviLeewaySeconds <= 0f);
         var forbidMovement = moveRequested || _amex.MoveMightInterruptCast && !mustMoveNow;
         if (NaviTargetPos != null && !forbidMovement && (NaviTargetPos.Value - player.Position).LengthSq() > 0.001f)
         {

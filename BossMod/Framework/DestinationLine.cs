@@ -13,6 +13,9 @@ public sealed class DestinationLine(WorldState ws, BossModuleManager bossmod, AI
     private readonly NavigationDecision.Context _ctx = new();
     private WPos? _destination;
     private float _leeway = float.MaxValue;
+    private readonly NavigationDecision.Context _sprintCtx = new();
+    private float _sprintLeeway = float.MinValue; // leeway of the same walk at Sprint speed, while Sprint is ready and walking is short of time
+    private DateTime _sprintUntil; // Sprint is pressed for the player until then
     private DateTime _builtAt;
     private DateTime _nextBuild;
 
@@ -23,6 +26,11 @@ public sealed class DestinationLine(WorldState ws, BossModuleManager bossmod, AI
     {
         MustMoveNow = false;
         var player = ws.Party.Player();
+        if (player != null && !player.IsDeadOrDestroyed && ws.CurrentTime < _sprintUntil && SprintPlan.Ready(ws, player))
+        {
+            // the cast was finished on the strength of Sprint: press it as soon as the cast lets it through
+            hints.ActionsToExecute.Push(ActionDefinitions.IDSprint, player, ActionQueue.Priority.High);
+        }
         var draw = _config.ShowDestinationLine && bossmod.ActiveModule?.StateMachine.ActiveState != null;
         var castRemaining = player?.CastInfo?.RemainingTime ?? 0f;
         var guard = _tweaks.PreventMovingWhileCasting && _tweaks.PreventMovingSafetyRelease && castRemaining > 0f && hints.ForbiddenZones.Count != 0;
@@ -30,6 +38,7 @@ public sealed class DestinationLine(WorldState ws, BossModuleManager bossmod, AI
         {
             _destination = null;
             _leeway = float.MaxValue;
+            _sprintLeeway = float.MinValue;
             _nextBuild = default;
             return;
         }
@@ -44,11 +53,21 @@ public sealed class DestinationLine(WorldState ws, BossModuleManager bossmod, AI
                 var decision = NavigationDecision.Build(_ctx, ws.CurrentTime, hints, player, ws.Client.MoveSpeed);
                 _destination = decision.Destination;
                 _leeway = decision.LeewaySeconds;
+                _sprintLeeway = float.MinValue;
+                if (guard && _destination is { } walkDest && _leeway < SprintPlan.ConsiderBelow && (walkDest - player.Position).LengthSq() > SprintPlan.MinDistanceSq && SprintPlan.Ready(ws, player))
+                {
+                    var sprint = NavigationDecision.Build(_sprintCtx, ws.CurrentTime, hints, player, ws.Client.MoveSpeed * SprintPlan.SpeedFactor);
+                    if (sprint.Destination != null)
+                    {
+                        _sprintLeeway = sprint.LeewaySeconds - SprintPlan.Margin;
+                    }
+                }
             }
             catch (Exception)
             {
                 _destination = null;
                 _leeway = float.MaxValue;
+                _sprintLeeway = float.MinValue;
             }
         }
 
@@ -57,8 +76,15 @@ public sealed class DestinationLine(WorldState ws, BossModuleManager bossmod, AI
         if (guard && haveDest)
         {
             // same rule as the AI: the walk cannot wait for the slidecast window of this cast
-            var leeway = _leeway - (float)(ws.CurrentTime - _builtAt).TotalSeconds;
-            MustMoveNow = leeway <= castRemaining - 0.5f;
+            var age = (float)(ws.CurrentTime - _builtAt).TotalSeconds;
+            var late = _leeway - age <= castRemaining - 0.5f;
+            if (late && _sprintLeeway - age > castRemaining - 0.5f)
+            {
+                // walking would be late, Sprint is ready and still makes it: finish the cast, then sprint
+                late = false;
+                _sprintUntil = ws.CurrentTime.AddSeconds(castRemaining + 1.5d);
+            }
+            MustMoveNow = late;
         }
 
         if (!draw || Camera.Instance is not { } camera)

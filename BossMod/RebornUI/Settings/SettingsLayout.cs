@@ -255,7 +255,6 @@ internal static class SettingsLayout
             {
                 [nameof(ActionTweaksConfig.AnimationLockDelayMax)] = new(Depends: nameof(ActionTweaksConfig.RemoveAnimationLockDelay)),
                 [nameof(ActionTweaksConfig.PreventMovingWithRSR)] = new(Depends: nameof(ActionTweaksConfig.PreventMovingWhileCasting)),
-                [nameof(ActionTweaksConfig.PreventMovingSafetyRelease)] = new(Depends: nameof(ActionTweaksConfig.PreventMovingWhileCasting)),
                 [nameof(ActionTweaksConfig.PreventMovingRaidsOnly)] = new(Depends: nameof(ActionTweaksConfig.PreventMovingWhileCasting)),
                 [nameof(ActionTweaksConfig.MoveEscapeHatch)] = new(Tooltip: "While this is held, you can move even though movement while casting is prevented.", Depends: nameof(ActionTweaksConfig.PreventMovingWhileCasting)),
                 [nameof(ActionTweaksConfig.PyreticThreshold)] = new("Pyretic safety threshold", "Prevents movement and action execution when pyretic-like mechanics are imminent. Set to 0 to disable, otherwise increase the threshold depending on your ping.", Format: "%.2f s"),
