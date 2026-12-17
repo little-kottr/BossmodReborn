@@ -160,4 +160,85 @@ public static class ActionPredicate
         }
         return true;
     }
+
+    // A dash the player has to walk back from (Summoner's Crimson Cyclone: the Strike that follows is a melee GCD).
+    // Safe when the landing spot keeps a margin to the arena edge, lies in no zone that is active or goes off before the player can leave,
+    // and every zone it lies in that goes off later (AOEs and "be on your spot by" zones alike) can be left again in time,
+    // on no more ground than the free movement the caller has (instant GCDs), so that no cast is lost on the way back.
+    public static bool IsDashReturnSafe(WPos from, WPos to, AIHints hints, DateTime now, float staySeconds, float freeMoveSeconds, float speed, float edgeMargin = 1.5f)
+    {
+        if (!IsDashSafeIgnoringLaterZones(from, to, hints, now, staySeconds))
+        {
+            return false;
+        }
+        var center = hints.PathfindMapCenter;
+        for (var i = 0; i < 8; ++i)
+        {
+            if (!hints.PathfindMapBounds.Contains(to + (45f * i).Degrees().ToDirection() * edgeMargin - center))
+            {
+                return false;
+            }
+        }
+        var budget = Math.Max(0f, freeMoveSeconds) * Math.Max(1f, speed);
+        var forbiddenZones = CollectionsMarshal.AsSpan(hints.ForbiddenZones);
+        for (var i = 0; i < forbiddenZones.Length; ++i)
+        {
+            ref var fz = ref forbiddenZones[i];
+            var d = fz.shapeDistance.Distance(to);
+            if (d > 0f)
+            {
+                continue;
+            }
+            // inside a zone that goes off later: one yalm past its border, starting once the stay is over, with a second to spare
+            var depth = 1f - d;
+            var left = (float)(fz.activation - now).TotalSeconds;
+            if (depth > budget || staySeconds + depth / Math.Max(1f, speed) + 1f > left)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // the part of IsDashSafe that does not depend on when a zone goes off, plus zones that are active or go off during the stay
+    private static bool IsDashSafeIgnoringLaterZones(WPos from, WPos to, AIHints hints, DateTime now, float staySeconds)
+    {
+        if (hints.ForbidDashes)
+        {
+            return false;
+        }
+        var center = hints.PathfindMapCenter;
+        if (!hints.PathfindMapBounds.Contains(to - center))
+        {
+            return false;
+        }
+        if (from != to && hints.PathfindMapBounds is ArenaBoundsCustom)
+        {
+            var len = (to - from).Length();
+            var distToNearestWall = hints.PathfindMapBounds.IntersectRay(from - center, (to - from).Normalized());
+            if (distToNearestWall >= 0f && distToNearestWall < len)
+            {
+                return false;
+            }
+        }
+        var forbiddenZones = CollectionsMarshal.AsSpan(hints.ForbiddenZones);
+        var soon = now.AddSeconds(staySeconds + 1d);
+        for (var i = 0; i < forbiddenZones.Length; ++i)
+        {
+            ref var fz = ref forbiddenZones[i];
+            if (fz.activation <= soon && fz.shapeDistance.Contains(to))
+            {
+                return false;
+            }
+        }
+        var voidZones = CollectionsMarshal.AsSpan(hints.TemporaryObstacles);
+        for (var i = 0; i < voidZones.Length; ++i)
+        {
+            if (voidZones[i].Contains(to))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
 }

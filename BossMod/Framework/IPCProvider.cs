@@ -295,6 +295,11 @@ sealed class IPCProvider : IDisposable
         Register("Hints.IsDashSafe", (Vector3 from, Vector3 to) =>
             ActionPredicate.IsDashSafe(new WPos(from.X, from.Z), new WPos(to.X, to.Z), hints));
 
+        // A dash the player has to walk back from (Crimson Cyclone): staySeconds at the landing spot, then freeMoveSeconds of movement that costs no cast.
+        // True when the spot is clear of the arena edge, safe for the stay, and anything due later there can be left in time on that movement.
+        Register("Hints.IsDashReturnSafe", (Vector3 from, Vector3 to, float staySeconds, float freeMoveSeconds) =>
+            ActionPredicate.IsDashReturnSafe(new WPos(from.X, from.Z), new WPos(to.X, to.Z), hints, bossmod.WorldState.CurrentTime, staySeconds, freeMoveSeconds, bossmod.WorldState.Client.MoveSpeed));
+
         // Returns true if dashing forward (or backward) by 'range' yalms from the player's current position/rotation is safe.
         // Mirrors DashFixedDistanceCheck: dest = playerPos + playerRotation * range (negated when backwards=true).
         Register("Hints.IsFixedDashSafe", (float range, bool backwards) =>
