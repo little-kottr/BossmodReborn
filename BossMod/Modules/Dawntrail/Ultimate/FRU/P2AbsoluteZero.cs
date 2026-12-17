@@ -226,6 +226,11 @@ sealed class P2Intermission(BossModule module) : Components.GenericBaitAway(modu
     private int CrystalPriority(Actor crystal, int clockSpot)
     {
         var offset = crystal.Position - Arena.Center;
+        // Japanese party finder: the players on the intercardinals (ranged, healers) hit the crystal of the partner one eighth of a circle
+        // clockwise - north-east with east, south-east with south, south-west with west, north-west with north (2026-12-16 22:54: the
+        // other seven of his party did; his own target wandered over all four).
+        if (_config.JapaneseOverrides && clockSpot > 0 && (clockSpot & 1) == 1)
+            clockSpot = (clockSpot + 1) & 7;
         var priority = clockSpot switch
         {
             0 => offset.Z < -10f,
