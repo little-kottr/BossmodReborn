@@ -318,7 +318,8 @@ public class GenericTowers(BossModule module, uint aid = default, bool prioritiz
             }
             ref readonly var t = ref towers[i];
             var numInside = towerNumInside[i];
-            if (towerIsInside[i] && numInside >= t.MinSoakers && numInside <= t.MaxSoakers)
+            // a tower this player must not soak never counts: standing in it has to raise a forbidden zone, not silence them
+            if (towerIsInside[i] && !t.ForbiddenSoakers[slot] && numInside >= t.MinSoakers && numInside <= t.MaxSoakers)
             {
                 inTower = true;
                 break;
